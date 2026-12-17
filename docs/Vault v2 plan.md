@@ -756,7 +756,7 @@ Touch targets of at least 44 px, safe-area padding, the visible focus ring (reco
 
 **Copy, don’t share.** Files are copied once from axis at a fixed commit and then allowed to drift. Sharing about 1.5k lines of plumbing between two single-user apps through a package or monorepo would cost more in versioning and coupled deploys than porting a fix by hand now and then. `docs/axis-port.md` records the axis commit (`4aa8b3c` as of Dec 17, 2026) and every file taken, so a later axis fix can be diffed and ported.
 
-**Repo.** Keep `calebyhan/vault`. v1 stays reachable at tag `v1.0.2` and on a `v1` branch, and its GitHub Releases stay attached to their tags, so the download links keep working. v2 starts on `main` from a clean tree. The only files that carry over are `prompt-builder.ts` and `similarity-matcher.ts`, both moved into `lib/ai` and `lib/finance`.
+**Repo.** Keep `calebyhan/vault`. v1 stays reachable at tag `v1.0.2` and on a `v1` branch, and its GitHub Releases stay attached to their tags, so the download links keep working. v2 is built on a `v2` branch from a clean tree, while `main` keeps serving v1. When M0’s done check passes, `v2` merges into `main` through a pull request, so CI runs on the switch. From then on `main` is v2. The only files that carry over are `prompt-builder.ts` and `similarity-matcher.ts`, both moved into `lib/ai` and `lib/finance`.
 
 ### What comes over, and how
 
@@ -984,11 +984,11 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 **M0: Accounts and shell** (nothing here touches bank data)
 
 - Plaid: create a new team (US). Teams created after Apr 15, 2026 should get the Trial plan. Confirm the Dashboard says Trial and not Limited Production before going further. Check Chase, Amex, BofA, Capital One and Citi on the OAuth institutions page. **Request Fidelity access now**, because it can take weeks.
-- Preserve v1 on a `v1` branch and clear `main`. Port the axis shell following “Bootstrapping from axis”: Next.js, PWA, Google sign-in, `ALLOWED_USER_ID` in `proxy.ts`, Web Push, cron auth. Write `docs/axis-port.md`.
+- On the `v2` branch (`v1` already preserves v1): clear the v1 tree, then port the axis shell following “Bootstrapping from axis”: Next.js, PWA, Google sign-in, `ALLOWED_USER_ID` in `proxy.ts`, Web Push, cron auth. Write `docs/axis-port.md`.
 - New Vercel project. Follow the first sign-in order.
 - New Supabase project with sign-ups turned off after my user exists.
 - GitHub Actions CI (lint, typecheck, unit tests, build) and the `.gitignore` and fixture rules from Testing strategy, before any Plaid code exists.
-- Done when: I can sign in on my phone as the only user, the app installs to the home screen, a test push arrives, and CI is green.
+- Done when: I can sign in on my phone as the only user, the app installs to the home screen, a test push arrives, and CI is green. Then merge `v2` into `main` by pull request.
 
 **M1: Sync engine in Sandbox**
 
