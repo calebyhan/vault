@@ -1,6 +1,6 @@
 # Vault v2 plan
 
-Dec 16, 2026 · @Caleb · Updated Dec 17, 2026
+Dec 16, 2026 · @Caleb · Updated Dec 17, 2026 (M0 findings)
 
 ## Vision and principles
 
@@ -328,6 +328,8 @@ create table settings (
 ```
 
 `securities` is shared reference data with no `user_id`. Its policy allows reads by `authenticated` and writes only by the service role.
+
+**Grants (found in M0):** the local Supabase stack grants every new `public` table to `anon` by default. RLS alone hides the rows, but every vault migration also runs `revoke all … from anon` and grants `authenticated` and `service_role` explicitly. A pgTAP test asserts `anon` gets a permission error, and it fails if the `revoke` is removed.
 
 **Categories.** Plaid’s personal finance categories (PFC) are the only category list. Overrides and merchant rules pick from the PFC primary list too. The effective category for any transaction is `coalesce(category_override, merchant_rules.category, <AI guess if pfc_confidence is LOW/UNKNOWN>, pfc_primary)`. A view `v_transactions` exposes it so every feature reads the same answer. The v1 prompt builder becomes the fallback for `pfc_confidence` LOW or UNKNOWN, with its output limited to PFC primaries:
 - **Per merchant, not per transaction.** Guesses are cached in `merchant_ai_categories`, so each merchant is asked about once, ever.
@@ -721,7 +723,8 @@ Every text color was checked against `ground` and `raised` and meets WCAG AA (4.
   - the hero number is set **wide and heavy**;
   - body text is normal width;
   - dense ledger rows use the condensed width, so long merchant names fit on a phone.
-- **All money uses tabular figures** (`font-variant-numeric: tabular-nums`), so columns line up on the decimal point. Confirm Mona Sans has the `tnum` feature in M0; if not, fall back to Martian Grotesk, also OFL and also variable-width.
+- **All money uses tabular figures** (`font-variant-numeric: tabular-nums`), so columns line up on the decimal point. **Checked in M0 (Dec 17, 2026), Mona Sans v2.0.27:** the upright variable font has `tnum`, but its tabular digits are only near-equal: the widths spread by 0.6–1.6% of the em depending on the instance (zero is the widest), which is about 0.1–0.25 px per digit at 16 px. Martian Grotesk is **not** a valid fallback: its variable font (v1.0.0) has no `tnum` at all. So vault keeps Mona Sans and right-aligns amounts on their cents span; recheck the drift on real ledger rows in M3.
+- **Font file:** the official `MonaSansVF[wdth,opsz,wght].woff2` from the release, shipped unmodified. Mona Sans's OFL reserves the name "Mona", and a subset counts as a Modified Version, so vault doesn't subset it (308 KB, cached once).
 - No monospace, no uppercase labels, no letter-spaced eyebrows. Sentence case everywhere.
 - Scale (mobile): hero 64/1.0, section titles 20/1.3, body 16/1.5, secondary 14/1.45. Body lines stay under 70 characters on desktop.
 
@@ -775,11 +778,11 @@ Touch targets of at least 44 px, safe-area padding, the visible focus ring (reco
 
 | File | Change |
 | --- | --- |
-| `proxy.ts` | Add the `ALLOWED_USER_ID` check: any other session is signed out and gets a 403. If the env var is missing in production, **fail closed**. Public paths become `/login`, `/auth/callback`, `/api/plaid/webhook` and `/api/cron/*`. Drop Strava and `/api/v1` |
+| `proxy.ts` | Add the `ALLOWED_USER_ID` check: any other session is signed out and gets a 403. If the env var is missing in production, **fail closed**. Public paths become `/login`, `/auth/callback`, `/api/plaid/webhook` and `/api/cron/*`. Drop Strava and `/api/v1`. A signed-out request to any other `/api/*` route gets a 401, not a redirect to `/login` |
 | `lib/env.ts` | Swap the Strava getters for `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`, `TOKEN_ENCRYPTION_KEY`, `ALLOWED_USER_ID`, `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. **Refuse `PLAID_ENV=production` unless `VERCEL_ENV=production`**, so a local `npm run dev` can never link a real bank and use up a slot |
 | `auth/callback/route.ts`, `login/page.tsx` | Keep Google sign-in and `sanitizeNextPath`. Drop the onboarding redirect. Sign out right away if `user.id !== ALLOWED_USER_ID` |
 | `api/notifications/cron/route.ts` → `api/cron/[job]/route.ts` | One route for `snapshot` (daily), `notifications` (every 15 min; it also runs the recap check and AI categorization batches) and `recap` (a manual trigger, not scheduled). Keep axis’s “no secret in production means reject.” Switch the bearer comparison to `crypto.timingSafeEqual` |
-| `lib/notifications/send.ts` | Swap axis’s notification kinds for vault’s alert types. Delivery writes to `alerts` (axis’s `notification_events` already has dedupe + title/body/url; vault adds `payload` and `dismissed_at`). Add quiet hours |
+| `lib/notifications/send.ts` | Swap axis’s notification kinds for vault’s alert types. Delivery writes to `alerts` (axis’s `notification_events` already has dedupe + title/body/url; vault adds `payload` and `dismissed_at`). Add quiet hours. **In M0** it only delivers a push (the test push needs nothing more); writing to `alerts` lands with that table in M1 and the alert runner in M3. Quiet hours already exist as a tested pure helper |
 | `public/sw.js`, `manifest.json`, `offline.html`, icons | Cache names become `vault-pwa-v1`. **Never cache `/api/plaid/*`.** Clear every cache on sign-out (axis already has a clear-cache message). Push and notification-click handlers stay as they are |
 | `lib/gemini/usage.ts` → `lib/ai/usage.ts` | Keep `ai_usage_events` logging and the rolling-window usage summary. Swap the rate limits for Groq’s free-tier limits |
 | Migrations | A fresh numbered set, not axis’s 51. Reuse the shapes of 030 (`push_subscriptions`, `notification_preferences`) and 046 (`ai_usage_events`), plus the RLS and explicit-grants pattern from 011/013/017: `authenticated` and `service_role` get grants on every table |
@@ -798,6 +801,8 @@ Touch targets of at least 44 px, safe-area padding, the visible focus ring (reco
 - Onboarding, coach, API tokens (until axis crossover), and every Strava file.
 
 **Day-1 dependencies:** `next`, `react`, `react-dom`, `@supabase/ssr`, `@supabase/supabase-js`, `plaid`, `web-push`, `zod`, `recharts` and `server-only`, with dev tooling as in axis. Install each at its current stable major on bootstrap day and check compatibility. Axis’s majors aren’t pinned, for example zod 3, and the ported code is small enough to adjust.
+
+Installed Dec 17, 2026: Next 16.5, React 19.3, `@supabase/ssr` 0.12, `@supabase/supabase-js` 2.120, Plaid 52, zod 4, Recharts 3, **web-push 4** (now ESM with named exports only, so axis’s `import webpush from "web-push"` became named imports). Dev tooling stays on axis’s majors except where that major is dead: **ESLint 10** (9 is end-of-life), TypeScript 5.9 (TypeScript 7 is out, but `eslint-config-next` allows only `<6.1`), Tailwind 3.4 (so axis’s `tailwind.config.ts` still applies), Vitest 4. Node 24 (`.nvmrc`).
 
 ### AI provider: free, and doesn’t train on my data
 
@@ -1055,6 +1060,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - [x] I pay every card in full, so safe to spend subtracts each card’s full current balance.
 - [x] Income is irregular (parents + odd sources), so safe to spend has no payday. It shows runway at my usual pace, with an optional next income date.
 - [ ] Has Fidelity access been granted? Request it in M0.
+- [x] Does Mona Sans have `tnum`? Yes, with a small width drift; Martian Grotesk has none, so Mona Sans stays (Typography).
 
 **Later ideas (v2.1 and beyond)**
 

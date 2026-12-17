@@ -26,7 +26,7 @@ Renamed axis → vault and nothing else in the port commit. Where a later vault 
 | `src/lib/pwa/push-subscription.ts` | same | |
 | `src/app/api/notifications/subscriptions/route.ts` | same | |
 | `src/components/pwa/ServiceWorkerRegistration.tsx` | same | |
-| `src/components/pwa/OfflineBanner.tsx` | same | Restyled to Security paper; copy no longer mentions Strava or drafts |
+| `src/components/pwa/OfflineBanner.tsx` | same | Restyled to Security paper; copy no longer mentions Strava or drafts. Effect rewritten: axis called `setDismissed` inside a `setIsOffline` updater and set state after `await` without an unmount guard (React Doctor) |
 | `src/components/nav/BottomTabBar.tsx` | same | Vault's five tabs; restyled to Security paper (no blur) |
 | `src/components/nav/Sidebar.tsx` | same | Vault's five tabs; restyled |
 | `src/components/nav/TabTransition.tsx` | same | Vault's tab order; honors `prefers-reduced-motion` through CSS |
@@ -49,10 +49,10 @@ Renamed axis → vault and nothing else in the port commit. Where a later vault 
 | `src/app/auth/callback/route.ts` | same | Kept Google sign-in and `sanitizeNextPath` (now in `src/lib/auth/next-path.ts`). Dropped the onboarding redirect. Signs out right away if the user isn't `ALLOWED_USER_ID` |
 | `src/app/login/page.tsx`, `layout.tsx` | same | Same flow; vault copy and Security paper look |
 | `src/app/api/cron/[job]/route.ts` | `src/app/api/notifications/cron/route.ts` | One route for `notifications`, `snapshot`, `recap`. Keeps "no secret in production means reject". Bearer comparison uses `crypto.timingSafeEqual` (`src/lib/cron/auth.ts`, tested) |
-| `src/lib/notifications/send.ts` | same | Vault's alert types and preference columns instead of axis's notification kinds. In M0 it only delivers a push (`sendPushToUser`); writing every alert to `alerts` lands with that table in M1/M3. Quiet hours are a pure helper (`src/lib/notifications/quiet-hours.ts`, tested) |
+| `src/lib/notifications/send.ts` | same | Vault's alert types and preference columns instead of axis's notification kinds. In M0 it only delivers a push (`sendPushToUser`); writing every alert to `alerts` lands with that table in M1/M3. Quiet hours are a pure helper (`src/lib/notifications/quiet-hours.ts`, tested). Preference check and payload moved to `push.ts` (pure, tested). web-push 4 is ESM with named exports, so `import webpush from "web-push"` became named imports |
 | `public/sw.js` | same | Cache prefix `vault-pwa-v1`. Never caches `/api/plaid/*` (or any `/api/*`). Clear-cache message renamed `CLEAR_VAULT_CACHE`; push and notification-click handlers unchanged apart from the default URL `/home` |
-| `public/manifest.json`, `public/offline.html`, `public/icons/*` | same | Vault name, Security paper colors, vault-dial icon |
-| `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/globals.css` | same | Mona Sans through `next/font/local`, paper theme color, redirect to `/home`. Axis's accent switching, glass surfaces, uppercase labels, per-class contrast overrides and global `user-select: none` are not carried over |
+| `public/manifest.json`, `public/offline.html`, `public/icons/*` | same | Vault name, Security paper colors, vault-dial icon. Icons are PNG renders of `icon.svg` (iOS ignores SVG manifest icons), plus a maskable entry and a monochrome badge |
+| `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/globals.css` | same | Mona Sans through `next/font/local`, paper theme color, redirect to `/home`. Axis's accent switching, glass surfaces, uppercase labels, per-class contrast overrides and global `user-select: none` are not carried over. Zoom is no longer disabled (`user-scalable=no` is an axe violation) |
 | `supabase/migrations/001_push_and_preferences.sql` | `030_notifications.sql` (+ grants pattern of `011`/`013`/`017`) | `push_subscriptions` as in axis. `notification_preferences` has one toggle per vault alert type. Rows reference `auth.users` (vault has no `profiles`). Explicit grants to `authenticated` and `service_role` |
 
 ## Patterns only
