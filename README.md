@@ -1,0 +1,76 @@
+# Vault
+
+A single-user personal finance PWA: every account synced through Plaid, one "am I OK?" number on the home tab, timely pushes and a weekly recap. Built on the same stack as [axis](https://github.com/calebyhan/axis): Next.js App Router on Vercel, Supabase (Postgres, Auth, RLS), Web Push and cron-job.org.
+
+Vault v1, the Electron desktop app fed by CSV imports, lives on the [`v1` branch](https://github.com/calebyhan/vault/tree/v1) and at tag `v1.0.2`; its release downloads stay attached to their tags.
+
+- The plan, and the source of truth for how v2 works: [docs/Vault v2 plan.md](docs/Vault%20v2%20plan.md)
+- Files ported from axis and at which commit: [docs/axis-port.md](docs/axis-port.md)
+
+## Rules this repo keeps
+
+- **Public repo, no real money data.** Fixtures, seeds and recorded Plaid responses are synthetic or from Plaid Sandbox. No `.env*` file is ever committed. CI fails on a real-looking 16-digit number or a Production Plaid token under the fixture folders.
+- **$0 to run.** Free tiers only. The Plaid Trial plan is never upgraded, and no Production application is ever submitted.
+- **Production Plaid keys exist only in Vercel's Production environment.** `PLAID_ENV=production` throws anywhere `VERCEL_ENV` isn't `production`.
+- **Money is integer cents** inside `lib/finance` and `lib/ai`.
+
+## Local development
+
+Requires Node 24+, Docker and the Supabase CLI.
+
+```sh
+npm install
+supabase start                 # local Postgres + Auth in Docker; applies supabase/migrations
+npm run dev
+```
+
+Put local values in `.env.local` (git-ignored). `supabase status -o env` prints the local Supabase URL and keys.
+
+### Environment variables
+
+| Added in | Variable | Notes |
+| --- | --- | --- |
+| M0 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` | Vault's own Supabase project, never axis's |
+| M0 | `NEXT_PUBLIC_APP_URL` | e.g. `https://<project>.vercel.app` |
+| M0 | `ALLOWED_USER_ID` | The one Supabase user allowed in. Unset in production = nobody gets past `/login` (fail closed) |
+| M0 | `NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` | VAPID keys: `npx web-push generate-vapid-keys`. Subject is a `mailto:` |
+| M0 | `CRON_SECRET` | cron-job.org sends `Authorization: Bearer <CRON_SECRET>` |
+| M1 | `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox` | Sandbox everywhere except Vercel Production |
+| M1 | `TOKEN_ENCRYPTION_KEY` | 32 random bytes, base64: `openssl rand -base64 32` |
+| M2 | Production `PLAID_SECRET`, `PLAID_ENV=production` | Vercel **Production** scope only |
+| M4 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Groq, OpenAI-compatible, Zero Data Retention on |
+
+### Scheduled jobs
+
+`GET|POST /api/cron/<job>` with `Authorization: Bearer $CRON_SECRET`:
+
+| Job | Schedule | From |
+| --- | --- | --- |
+| `notifications` | every 15 minutes | M0 (keeps Supabase awake); alerts in M3, recap in M4 |
+| `snapshot` | daily | M2 |
+| `recap` | manual only | M4 |
+
+## Testing
+
+| Layer | Command | Runs in CI |
+| --- | --- | --- |
+| Unit (Vitest) | `npm test`, `npm run test:coverage` | every push (`ci.yml`) |
+| Database (pgTAP on local Supabase) | `supabase test db` | every push (`ci.yml`) |
+| Fixture leak check | `npm run check:fixtures` | every push (`ci.yml`) |
+| End-to-end + axe (Playwright) | see below | pull requests to `main` (`e2e.yml`) |
+
+End-to-end tests run against a production build backed by local Supabase, with two local-only email/password users (Google OAuth can't be automated; the production project never enables passwords):
+
+```sh
+supabase start
+eval "$(supabase status -o env | sed 's/^/export SUPABASE_/')"
+NEXT_PUBLIC_SUPABASE_URL=$SUPABASE_API_URL \
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY \
+NEXT_PUBLIC_APP_URL=http://localhost:3100 npm run build
+npx playwright install chromium   # once
+npm run test:e2e
+```
+
+## License
+
+MIT. Mona Sans is © The Mona Sans Project Authors, SIL Open Font License 1.1 (`src/app/fonts/MonaSans-OFL.txt`).
