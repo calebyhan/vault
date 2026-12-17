@@ -38,10 +38,10 @@ Slots 1–4 are the accounts I use today and get linked in M2. Slots 5–7 are h
 
 | Slot | Institution | Accounts | Products requested | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Chase | Checking, credit cards | `transactions`; `liabilities` if supported | OAuth. Included in Trial; confirm it shows as enabled on the Dashboard’s OAuth institutions page |
-| 2 | American Express | Credit cards | `transactions`; `liabilities` if supported | OAuth. Confirm on the Dashboard |
+| 1 | Chase | Checking, credit cards | `transactions`; `liabilities` if supported | OAuth. Included in Trial (the Dashboard shows “Automatic bank access”, Dec 17) |
+| 2 | American Express | Credit cards | `transactions`; `liabilities` if supported | OAuth. Covered by “Automatic bank access” on Trial; `/institutions/get_by_id` before linking |
 | 3 | Bank of America | Checking, credit cards | `transactions`; `liabilities` if supported | OAuth. Included in Trial |
-| 4 | Fidelity | Brokerage, retirement (no cash management account) | `investments` only | **Blocked until access is granted.** Request it on the Dashboard’s OAuth institutions page in M0, because it can take weeks |
+| 4 | Fidelity | Brokerage, retirement (no cash management account) | `investments` only | **Unknown on Trial.** There is no way to request it on Trial (see below). Try it last in M2; if Link doesn’t offer it, no Item is created and no slot is spent |
 | 5 | Robinhood (future) | Brokerage, and the Gold Card or Robinhood Banking if I ever use them | `investments`; `transactions` if it has cash or card accounts | Plaid’s Investments product supports Robinhood, including tax lots |
 | 6 | Capital One (future) | Credit cards, including any Discover card | `transactions`; `liabilities` if supported | OAuth. Check with `/institutions/get_by_id` before linking |
 | 7 | Citi (future) | Credit cards | `transactions`; `liabilities` if supported | OAuth. Check with `/institutions/get_by_id` before linking |
@@ -54,12 +54,13 @@ Slots 1–4 are the accounts I use today and get linked in M2. Slots 5–7 are h
 - **Check before linking:** `/institutions/get_by_id` shows each institution’s supported products and OAuth status without creating an Item. Run it for every institution in the table before M2.
 - **New accounts at linked institutions cost no slot.** For another Chase or Amex card, or a BofA savings account, Plaid sends `NEW_ACCOUNTS_AVAILABLE`, and update mode with account selection adds it to the existing Item.
 - **Running out of slots isn’t a plan.** Making a second Plaid team to get 10 more Items probably goes against what the Trial plan is for. Check Plaid’s terms before ever relying on it. It would also mean re-linking every bank under the new keys. Data already in Supabase would survive, though, so nothing would be lost.
+- **Fidelity on Trial (checked Dec 17, 2026).** The Dashboard’s OAuth institutions tab on a Trial team shows only “Automatic bank access: No action is needed to access banks through Plaid’s free trial,” with no per-institution list and no Request access button. Fidelity’s own Dashboard page offers no request either. Plaid’s billing docs say “After upgrading, you may also need to request access to Fidelity in order to add additional Items at that institution,” and its Aug 2026 update describes the request flow (OAuth Institution tab → Request access) without saying it applies to Trial. So a Trial team can’t request Fidelity. It may already be included or it may not, and upgrading to find out is ruled out. The safe test is linking it in M2, after the other three: a bank Link won’t connect never reaches the token exchange, so it never uses a slot.
 - **Fidelity is not on the MVP’s critical path.** None of the five MVP features needs holdings. The only thing that uses it is the net worth change in the weekly recap. If access hasn’t arrived by M2, ship without it.
 
 **Trial plan facts (checked Dec 17, 2026, against Plaid’s docs and support articles)**
 
 - 10 Production Items. `/item/remove` does not free a slot.
-- Trial includes OAuth institutions such as Chase and BofA without OAuth registration. Plaid’s changelog mentions a staged Chase rollout for Trial teams, so confirm Chase’s status on the Dashboard.
+- Trial includes OAuth institutions such as Chase and BofA without OAuth registration. Plaid’s changelog mentions a staged Chase rollout for Trial teams. **Confirmed Dec 17:** the new team’s OAuth institutions tab reads “Automatic bank access … through Plaid’s free trial,” which also confirms the team is on Trial, not Limited Production.
 - The Trial plan applies to new US and Canadian teams created on or after Apr 15, 2026, with no Production application pending or approved. Older teams keep legacy Limited Production, which **excludes** Chase, BofA and Wells Fargo. I have no team yet, so a new one qualifies. **Never submit a Production application**, because that disqualifies the Trial.
 - Included products: a fixed bundle of 8. Auth, Transactions (**including Recurring** and Refresh), Balance, Identity, Assets, **Liabilities**, **Investments** (including Refresh) and Statements. Everything the MVP needs is covered. Statements could feed a later feature too.
 - When an Item counts: Plaid’s billing docs say an Item is “typically considered successfully created” once its `public_token` is **exchanged**. Plaid’s duplicate-Item guidance says to check `onSuccess` metadata and never exchange a duplicate. Checking before the exchange, as in step 4 below, is therefore the right guard.
@@ -988,7 +989,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 
 **M0: Accounts and shell** (nothing here touches bank data)
 
-- Plaid: create a new team (US). Teams created after Apr 15, 2026 should get the Trial plan. Confirm the Dashboard says Trial and not Limited Production before going further. Check Chase, Amex, BofA, Capital One and Citi on the OAuth institutions page. **Request Fidelity access now**, because it can take weeks.
+- Plaid: create a new team (US). Teams created after Apr 15, 2026 should get the Trial plan. Confirm the Dashboard says Trial and not Limited Production before going further. *Done Dec 17: the OAuth institutions tab shows Trial’s “Automatic bank access” and lists no institutions to check. Fidelity can’t be requested on Trial (Institutions and slot plan).*
 - On the `v2` branch (`v1` already preserves v1): clear the v1 tree, then port the axis shell following “Bootstrapping from axis”: Next.js, PWA, Google sign-in, `ALLOWED_USER_ID` in `proxy.ts`, Web Push, cron auth. Write `docs/axis-port.md`.
 - New Vercel project. Follow the first sign-in order.
 - New Supabase project with sign-ups turned off after my user exists.
@@ -1059,7 +1060,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - [x] Slots 5–7: held for Robinhood, Capital One and Citi, linked only if I open accounts there. Discover cards belong on the Capital One Item.
 - [x] I pay every card in full, so safe to spend subtracts each card’s full current balance.
 - [x] Income is irregular (parents + odd sources), so safe to spend has no payday. It shows runway at my usual pace, with an optional next income date.
-- [ ] Has Fidelity access been granted? Request it in M0.
+- [ ] Does Fidelity work on Trial? It can’t be requested there; find out by trying it last in M2 (no slot is spent if Link refuses it).
 - [x] Does Mona Sans have `tnum`? Yes, with a small width drift; Martian Grotesk has none, so Mona Sans stays (Typography).
 
 **Later ideas (v2.1 and beyond)**
