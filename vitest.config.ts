@@ -1,6 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+// The suite runs in UTC so "now"-sensitive tests don't depend on the machine's zone.
+// Zone-specific cases pass an explicit time zone (e.g. America/New_York) instead.
+process.env.TZ = "UTC";
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -9,22 +13,18 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+    env: { TZ: "UTC" },
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],
-      include: [
-        "src/lib/adherence.ts",
-        "src/lib/body-weight-trend.ts",
-        "src/lib/checklist.ts",
-        "src/lib/e1rm.ts",
-        "src/lib/planner.ts",
-        "src/lib/polyline.ts",
-        "src/lib/splits.ts",
-        "src/lib/strava/activity-row.ts",
-        "src/lib/training-load.ts",
-        "src/lib/units.ts",
-      ],
+      // Money math is held to a number; UI and route code isn't (Testing strategy).
+      include: ["src/lib/finance/**/*.ts", "src/lib/ai/**/*.ts"],
+      exclude: ["**/*.test.ts", "**/__tests__/**"],
+      thresholds: {
+        lines: 90,
+        branches: 90,
+      },
     },
   },
 });
