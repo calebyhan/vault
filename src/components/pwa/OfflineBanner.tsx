@@ -29,20 +29,23 @@ async function probeConnectivity(): Promise<boolean> {
 export function OfflineBanner() {
   const [isOffline, setIsOffline] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  const checking = useRef(false);
+  const offlineRef = useRef(false);
 
   useEffect(() => {
-    const runCheck = async () => {
-      if (checking.current) return;
-      checking.current = true;
-      const online = await probeConnectivity();
-      checking.current = false;
+    let cancelled = false;
+    let checking = false;
 
-      setIsOffline((prev) => {
-        if (online) return false;
-        if (!prev) setDismissed(false);
-        return true;
-      });
+    const runCheck = async () => {
+      if (checking) return;
+      checking = true;
+      const online = await probeConnectivity();
+      checking = false;
+      if (cancelled) return;
+
+      // A new offline episode shows the notice again even if the last one was dismissed.
+      if (!online && !offlineRef.current) setDismissed(false);
+      offlineRef.current = !online;
+      setIsOffline(!online);
     };
 
     runCheck();
@@ -50,15 +53,16 @@ export function OfflineBanner() {
     window.addEventListener("offline", runCheck);
 
     const interval = setInterval(() => {
-      if (isOffline) runCheck();
+      if (offlineRef.current) runCheck();
     }, RECHECK_INTERVAL_MS);
 
     return () => {
+      cancelled = true;
       window.removeEventListener("online", runCheck);
       window.removeEventListener("offline", runCheck);
       clearInterval(interval);
     };
-  }, [isOffline]);
+  }, []);
 
   if (!isOffline || dismissed) return null;
 
@@ -68,7 +72,7 @@ export function OfflineBanner() {
     <dialog
       open
       aria-labelledby="offline-dialog-title"
-      className="fixed inset-0 z-[100] m-0 p-0 border-0 max-w-none max-h-none w-full h-full flex items-center justify-center bg-black/60"
+      className="fixed inset-0 z-[100] m-0 flex h-full max-h-none w-full max-w-none items-end justify-center border-0 bg-ink/30 p-0 sm:items-center"
     >
       <div
         className="absolute inset-0"
@@ -78,27 +82,24 @@ export function OfflineBanner() {
           if (e.key === "Escape") close();
         }}
       />
-      <div className="relative z-10 w-full max-w-sm mx-4 rounded-2xl bg-[#1a0f05] border border-orange-500/30 p-5 shadow-[var(--shadow-lg)]">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-orange-400" />
-            <p id="offline-dialog-title" className="text-sm font-medium text-white">
-              You&apos;re offline
-            </p>
-          </div>
+      <div className="relative z-10 mx-4 mb-[calc(var(--nav-h)+1rem)] w-full max-w-sm rounded-2xl border border-rule bg-raised p-5 sm:mb-0">
+        <div className="flex items-center justify-between gap-4">
+          <p id="offline-dialog-title" className="text-section font-semibold">
+            You&apos;re offline
+          </p>
           <button
             type="button"
             onClick={close}
             aria-label="Close offline notice"
-            className="flex size-10 items-center justify-center rounded-full bg-white/5 text-white/65 hover:text-white transition-colors"
+            className="flex size-11 items-center justify-center rounded-full text-ink-soft hover:text-ink"
           >
             <svg aria-hidden="true" viewBox="0 0 10 10" fill="none" className="size-3">
               <path d="M1 9L9 1M1 1l8 8" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
             </svg>
           </button>
         </div>
-        <p className="text-sm text-orange-200/90">
-          Strava sync and other network features won&apos;t work until you&apos;re back online. Cached pages and draft edits are still available.
+        <p className="mt-2 text-secondary text-ink-soft">
+          Vault is showing what it last loaded. Balances and transactions update when you&apos;re back online.
         </p>
       </div>
     </dialog>

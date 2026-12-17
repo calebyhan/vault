@@ -2,20 +2,17 @@ import { BottomTabBar } from "@/components/nav/BottomTabBar";
 import { MobileTopFade } from "@/components/nav/MobileTopFade";
 import { Sidebar } from "@/components/nav/Sidebar";
 import { TabTransition } from "@/components/nav/TabTransition";
-import { SessionProvider } from "@/context/SessionContext";
 
 export default function TabsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <SessionProvider>
-      <div className="min-h-screen bg-background">
-        <Sidebar />
-        <MobileTopFade />
-        {/* Desktop: offset for sidebar. Mobile: offset for bottom nav */}
-        <main className="app-main relative min-h-screen overflow-x-hidden">
-          <TabTransition>{children}</TabTransition>
-        </main>
-        <BottomTabBar />
-      </div>
-    </SessionProvider>
+    <div className="min-h-screen bg-ground">
+      <Sidebar />
+      <MobileTopFade />
+      {/* Desktop: offset for the sidebar. Mobile: page-shell pads for the bottom nav. */}
+      <main className="app-main relative min-h-screen overflow-x-hidden">
+        <TabTransition>{children}</TabTransition>
+      </main>
+      <BottomTabBar />
+    </div>
   );
 }
