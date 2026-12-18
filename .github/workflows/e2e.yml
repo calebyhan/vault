@@ -1,0 +1,62 @@
+name: e2e
+
+# Layer 4: Playwright smoke + axe on a 390×844 viewport against `next build && next start`,
+# backed by a seeded local Supabase. Required on pull requests to main.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TZ: UTC
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.84.2
+
+      - name: Start local Supabase
+        run: |
+          supabase start
+          supabase status -o env | sed 's/^/SUPABASE_/' | tr -d '"' >> "$GITHUB_ENV"
+
+      - name: Build against local Supabase
+        run: |
+          NEXT_PUBLIC_SUPABASE_URL="$SUPABASE_API_URL" \
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+          NEXT_PUBLIC_APP_URL=http://localhost:3100 \
+          npm run build
+
+      - name: Playwright smoke + axe
+        run: npm run test:e2e
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

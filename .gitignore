@@ -1,5 +1,3 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
 # dependencies
 /node_modules
 /.pnp
@@ -7,6 +5,9 @@
 
 # testing
 /coverage
+/playwright-report/
+/test-results/
+/blob-report/
 
 # next.js
 /.next/
@@ -15,9 +16,6 @@
 # production
 /build
 /dist
-
-# electron
-/dist/electron
 
 # misc
 .DS_Store
@@ -29,18 +27,24 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# local env files
-.env*.local
-.env
+# Rule zero (public repo): no env files, no Production recordings, no local JSON dumps.
+# Env var names are documented in README.md instead of an example file.
+.env*
+/recordings-prod/
+*.local.json
 
 # vercel
 .vercel
+
+# supabase cli
+supabase/.temp/
+supabase/.branches/
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
 
-# database
+# v1 local databases (real data, never committed)
 *.db
 *.db-shm
 *.db-wal
