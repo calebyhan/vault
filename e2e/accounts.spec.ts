@@ -19,6 +19,16 @@ test.describe("accounts tab (the seeded scenario plus a broken connection)", () 
     await expect(checking).toContainText("Counts toward safe to spend");
     await expect(page.getByRole("listitem").filter({ hasText: "Freedom 7761" })).toContainText("\u221286.40");
 
+    // Net worth: the scenario's $6,776 plus the broken Tartan connection's $236.43 savings.
+    const netWorth = page.getByRole("region", { name: "Net worth" });
+    await expect(netWorth).toContainText("$7,012");
+    await expect(netWorth).toContainText("History starts");
+    await expect(netWorth.getByRole("listitem").filter({ hasText: "Owed on cards" })).toContainText("\u2212622.55");
+    // A card shows what it owes with pending charges (Amex: 512.75 + 23.40 pending), utilization and statement state.
+    const amex = page.getByRole("listitem").filter({ hasText: "Gold 1004" });
+    await expect(amex).toContainText("\u2212536.15");
+    await expect(amex).toContainText("18% of limit used. $486.20 due");
+
     await expect(page.getByText("Tartan Bank needs reconnecting.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Reconnect" })).toBeVisible();
 
