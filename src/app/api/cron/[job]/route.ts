@@ -1,10 +1,15 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { isCronAuthorized } from "@/lib/cron/auth";
 import { getCronSecret, isProductionRuntime } from "@/lib/env";
+import { runSnapshot } from "@/lib/jobs/snapshot";
+import { syncDeps } from "@/lib/plaid/server";
+import { syncItem } from "@/lib/plaid/sync";
 import { createAdminClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// The snapshot job syncs every Item before writing; Vercel Hobby allows up to 300 s.
+export const maxDuration = 300;
 
 type JobResult = { status: number; body: Record<string, unknown> };
 
@@ -20,8 +25,25 @@ const JOBS: Record<string, () => Promise<JobResult>> = {
     }
     return { status: 200, body: { ran: [] } };
   },
-  // Daily balance_snapshots, from M2.
-  snapshot: async () => ({ status: 501, body: { error: "snapshot starts in M2" } }),
+  // Daily balance_snapshots (M2): schedule once a day, late evening in settings.time_zone.
+  snapshot: async () => {
+    // Answer the scheduler at once and do the work after the response: syncing every Item can
+    // take longer than a cron service waits. Results and failures go to the function logs.
+    after(async () => {
+      try {
+        const result = await runSnapshot({
+          db: createAdminClient(),
+          now: () => new Date(),
+          // Built per Item, so a Plaid config error fails that Item's sync, not the snapshot.
+          syncItem: (itemId) => syncItem(itemId, syncDeps()),
+        });
+        console.log("[cron] snapshot done", { written: result.written, synced: result.synced });
+      } catch (err) {
+        console.error("[cron] snapshot failed", { message: err instanceof Error ? err.message : String(err) });
+      }
+    });
+    return { status: 202, body: { accepted: true } };
+  },
   // Manual recap trigger, from M4.
   recap: async () => ({ status: 501, body: { error: "recap starts in M4" } }),
 };

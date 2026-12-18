@@ -1,4 +1,5 @@
 import { createHash, createPublicKey, timingSafeEqual, verify, type JsonWebKey } from "node:crypto";
+import { plaidErrorSummary } from "./redact";
 
 // Plaid webhook verification (docs: /api/webhooks/webhook-verification, checked Dec 18, 2026):
 // 1. read the Plaid-Verification JWT; 2. require alg ES256 and take kid; 3. fetch the key with
@@ -42,8 +43,10 @@ export async function verifyPlaidWebhook(input: {
   let key: VerificationKey | null;
   try {
     key = await getKey(header.kid);
-  } catch {
-    return { ok: false, reason: "verification key lookup failed" };
+  } catch (err) {
+    // Keep Plaid's code (e.g. INVALID_API_KEYS) so a key problem is visible in the route's log.
+    const code = plaidErrorSummary(err).code;
+    return { ok: false, reason: code ? `verification key lookup failed (${code})` : "verification key lookup failed" };
   }
   if (!key) return { ok: false, reason: "unknown verification key" };
   if (key.expiredAt !== null) return { ok: false, reason: "verification key expired" };

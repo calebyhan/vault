@@ -72,6 +72,20 @@ describe("verifyPlaidWebhook", () => {
     expect(result).toEqual({ ok: false, reason: expect.stringContaining("key") });
   });
 
+  it("says which Plaid error broke the key lookup, so a bad Production key shows in the logs", async () => {
+    const failing = async () => {
+      throw Object.assign(new Error("Plaid error"), {
+        statusCode: 400,
+        body: { error_type: "INVALID_INPUT", error_code: "INVALID_API_KEYS", error_message: "invalid client_id or secret provided" },
+      });
+    };
+    const result = await verifyPlaidWebhook({ rawBody: BODY, jwt: makeJwt(), nowMs: NOW, getKey: failing });
+    expect(result).toEqual({ ok: false, reason: "verification key lookup failed (INVALID_API_KEYS)" });
+
+    const plain = await verifyPlaidWebhook({ rawBody: BODY, jwt: makeJwt(), nowMs: NOW, getKey: async () => Promise.reject(new Error("socket hang up")) });
+    expect(plain).toEqual({ ok: false, reason: "verification key lookup failed" });
+  });
+
   it("rejects an expired key", async () => {
     const result = await verifyPlaidWebhook({ rawBody: BODY, jwt: makeJwt({ kid: "kid-expired" }), nowMs: NOW, getKey });
     expect(result).toEqual({ ok: false, reason: expect.stringContaining("expired") });

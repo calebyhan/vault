@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import { E2E } from "./support/constants";
 
@@ -21,7 +22,26 @@ test.describe("cron routes", () => {
 
   test("unknown jobs are 404 and later-milestone jobs are 501", async ({ request }) => {
     expect((await request.get("/api/cron/nope", { headers: auth })).status()).toBe(404);
-    expect((await request.post("/api/cron/snapshot", { headers: auth })).status()).toBe(501);
     expect((await request.post("/api/cron/recap", { headers: auth })).status()).toBe(501);
+  });
+
+  test("snapshot answers at once, then writes today's balances (even when a sync fails)", async ({ request }) => {
+    const admin = createClient(E2E.supabaseUrl, E2E.secretKey, { auth: { persistSession: false } });
+    await admin.from("balance_snapshots").delete().eq("user_id", E2E.allowedUser.id);
+
+    const response = await request.post("/api/cron/snapshot", { headers: auth });
+    expect(response.status()).toBe(202);
+    expect(await response.json()).toMatchObject({ ok: true, job: "snapshot", accepted: true });
+
+    // The seeded Items hold placeholder tokens, so their syncs fail; the snapshot still lands.
+    await expect
+      .poll(async () => {
+        const { count } = await admin
+          .from("balance_snapshots")
+          .select("account_id", { count: "exact", head: true })
+          .eq("user_id", E2E.allowedUser.id);
+        return count;
+      }, { timeout: 20_000 })
+      .toBe(3);
   });
 });
