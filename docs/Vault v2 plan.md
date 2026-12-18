@@ -1039,17 +1039,17 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - Use Sandbox’s `user_transactions_dynamic` to test pending → posted and recurring streams, and `/sandbox/item/reset_login` to test repair.
 - Testing layers 2 and 3 land here: pgTAP for `apply_transactions_sync`, the lease and RLS; `record-sandbox.ts` plus the replay tests; the captured webhook fixture; the nightly live-Sandbox workflow. Gate A’s checklist should be almost entirely green CI.
 
-**Gate A: Sandbox gate** (all must pass before any Production key exists)
+**Gate A: Sandbox gate** (all must pass before any Production key exists). **Confirmed Dec 18, 2026**, with evidence from CI, the recorded Sandbox replays and `npm run e2e:live`.
 
-- [ ] A fresh link backfills, and `historical_update_complete` flips to true from the webhook
-- [ ] Running `syncItem` twice in a row changes no rows
-- [ ] Mutation-during-pagination restarts from the original cursor (unit test with a mocked client)
-- [ ] Three simultaneous triggers result in one apply and one follow-up run, never a double apply
-- [ ] A pending charge with an override and a note keeps both after it posts
-- [ ] `reset_login` → `needs_repair` → push → Reconnect in update mode fixes it, and the item count is unchanged
-- [ ] Linking an institution that’s already linked is refused. The slot guard refuses at 8.
-- [ ] A webhook with a bad or stale `Plaid-Verification` JWT is rejected before any database access
-- [ ] Access tokens are encrypted in the database, never in the client bundle (a client import fails the build), and never in logs
+- [x] A fresh link backfills, and `historical_update_complete` flips to true from the webhook
+- [x] Running `syncItem` twice in a row changes no rows
+- [x] Mutation-during-pagination restarts from the original cursor (unit test with a mocked client)
+- [x] Three simultaneous triggers result in one apply and one follow-up run, never a double apply
+- [x] A pending charge with an override and a note keeps both after it posts
+- [x] `reset_login` → `needs_repair` → push → Reconnect in update mode fixes it, and the item count is unchanged
+- [x] Linking an institution that’s already linked is refused. The slot guard refuses at 8.
+- [x] A webhook with a bad or stale `Plaid-Verification` JWT is rejected before any database access
+- [x] Access tokens are encrypted in the database, never in the client bundle (a client import fails the build), and never in logs
 
 **M2: Production linking**
 
