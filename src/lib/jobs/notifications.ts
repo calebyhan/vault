@@ -34,22 +34,25 @@ export async function runNotifications({ db, now: clock, send, pushAlerts }: Not
   let created = 0;
   let pushed = 0;
 
+  // One user at a time on purpose: it's a single-user app, and it keeps the database load flat.
   for (const userId of users) {
     const data = await loadFinance(db, userId, now);
 
-    for (const alert of findAlerts(data, now)) {
+    const found = findAlerts(data, now);
+    if (found.length > 0) {
+      // One batch; the unique (user_id, type, dedupe_key) skips alerts that already exist.
       const inserted = must(
-        `recording ${alert.type}`,
+        "recording alerts",
         await db
           .from("alerts")
           .upsert(
-            {
+            found.map((alert) => ({
               user_id: userId,
               type: alert.type,
               dedupe_key: alert.dedupeKey,
               payload: { ...alert.payload, title: alert.title, body: alert.body, url: alert.url },
               created_at: now.toISOString(),
-            },
+            })),
             { onConflict: "user_id,type,dedupe_key", ignoreDuplicates: true }
           )
           .select("id")
@@ -70,21 +73,22 @@ export async function runNotifications({ db, now: clock, send, pushAlerts }: Not
         .order("created_at")
     ) as { id: string; type: AlertType; dedupe_key: string; payload: Record<string, unknown> }[];
 
-    for (const alert of waiting) {
-      const isConnection = alert.type === "connection_broken";
-      if (!isConnection && (!pushAlerts || quiet)) continue;
-      const result = await send(userId, {
-        kind: alert.type,
-        dedupeKey: alert.dedupe_key,
-        title: String(alert.payload.title ?? "Vault"),
-        body: String(alert.payload.body ?? ""),
-        url: String(alert.payload.url ?? "/home"),
-      });
-      if (result.sent > 0) {
+    const deliverable = waiting.filter((alert) => alert.type === "connection_broken" || (pushAlerts && !quiet));
+    const results = await Promise.all(
+      deliverable.map(async (alert) => {
+        const result = await send(userId, {
+          kind: alert.type,
+          dedupeKey: alert.dedupe_key,
+          title: String(alert.payload.title ?? "Vault"),
+          body: String(alert.payload.body ?? ""),
+          url: String(alert.payload.url ?? "/home"),
+        });
+        if (result.sent === 0) return false;
         must("marking pushed", await db.from("alerts").update({ pushed_at: now.toISOString() }).eq("id", alert.id).select("id"));
-        pushed += 1;
-      }
-    }
+        return true;
+      })
+    );
+    pushed += results.filter(Boolean).length;
   }
 
   return { users: users.length, created, pushed };

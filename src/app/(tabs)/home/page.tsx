@@ -1,11 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ReconnectButton } from "@/components/accounts/AccountActions";
+import { AttentionList } from "@/components/home/AttentionList";
+import { SafeToSpendHero } from "@/components/home/SafeToSpendHero";
+import { Amount } from "@/components/money/Amount";
+import { weekdayDate } from "@/lib/format/date-key";
+import { getHomeView } from "@/lib/queries/home";
+import { getSession } from "@/lib/supabase/server";
+import type { HomeView, Status } from "@/lib/views/home";
 
 export const metadata: Metadata = { title: "Home – Vault" };
+export const dynamic = "force-dynamic";
 
-// First-run state ("No items: Home shows only 'Link your first bank'").
-// Safe to spend and the runway strip arrive in M3.
-export default function HomePage() {
+async function loadView(): Promise<HomeView> {
+  const { supabase, user } = await getSession();
+  if (!user) return { kind: "first-run" };
+  return getHomeView(supabase, user.id, new Date());
+}
+
+function StatusLine({ status }: { status: Status }) {
+  if (status.banners.length === 0) return <p className="text-secondary text-ink-soft">{status.text}</p>;
+  return (
+    <section aria-label="Connection health" className="flex flex-col gap-3">
+      {status.banners.map((banner) => (
+        <div key={banner.itemId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rule bg-raised px-4 py-3">
+          <p className={`text-body ${banner.action === "repair" ? "text-alert" : ""}`}>{banner.text}</p>
+          {banner.action && <ReconnectButton itemId={banner.itemId} institution={banner.institution} addAccounts={banner.action === "add"} />}
+        </div>
+      ))}
+      <p className="text-secondary text-ink-soft">{status.text}</p>
+    </section>
+  );
+}
+
+function FirstRun() {
   return (
     <div className="page-shell">
       <p className="text-secondary text-ink-soft">Nothing synced yet</p>
@@ -19,6 +47,72 @@ export default function HomePage() {
       >
         Go to Accounts
       </Link>
+    </div>
+  );
+}
+
+export default async function HomePage() {
+  const view = await loadView();
+  if (view.kind === "first-run") return <FirstRun />;
+
+  return (
+    <div className="page-shell">
+      <h1 className="sr-only">Home</h1>
+      <StatusLine status={view.status} />
+
+      {view.kind === "learning" ? (
+        <section aria-label="Safe to spend" className="mt-8">
+          <p className="text-wide text-[2rem] font-[760] leading-tight">Learning your bills</p>
+          <p className="mt-2 max-w-prose text-body text-ink-soft">Safe to spend will be ready after the first full sync.</p>
+        </section>
+      ) : (
+        <SafeToSpendHero hero={view.hero} strip={view.strip} breakdown={view.breakdown} />
+      )}
+
+      <AttentionList items={view.attention} />
+
+      {view.kind === "ready" && (
+        <>
+          <section aria-labelledby="coming-up-title" className="mt-10 border-t border-rule pt-6">
+            <h2 id="coming-up-title" className="text-section font-semibold">
+              Coming up
+            </h2>
+            {view.comingUp.length === 0 ? (
+              <p className="mt-2 text-body text-ink-soft">Nothing due in the next 30 days.</p>
+            ) : (
+              <ul className="mt-2">
+                {view.comingUp.map((c) => (
+                  <li
+                    key={`${c.date}-${c.label}`}
+                    className="grid grid-cols-[6.5rem_1fr_auto] items-baseline gap-3 border-b border-rule-soft py-3 last:border-b-0"
+                  >
+                    <span className="text-secondary text-ink-soft">{weekdayDate(c.date)}</span>
+                    <span className="text-condensed min-w-0 truncate text-body">
+                      {c.label}
+                      {c.kind === "card" && <span className="block text-secondary text-ink-soft">Statement balance</span>}
+                    </span>
+                    <span className="text-body">
+                      <Amount cents={c.amountCents} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section aria-labelledby="pace-title" className="mt-10 border-t border-rule pt-6">
+            <h2 id="pace-title" className="text-section font-semibold">
+              This week’s pace
+            </h2>
+            <p className="mt-2 text-body">{view.pace.text}</p>
+            {view.pace.ratio !== null && (
+              <div aria-hidden="true" className="mt-3 h-1 w-full overflow-hidden rounded-full bg-tick-empty">
+                <div className="h-full rounded-full bg-intaglio" style={{ width: `${Math.min(1, view.pace.ratio) * 100}%` }} />
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

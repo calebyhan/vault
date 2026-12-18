@@ -188,15 +188,14 @@ export async function loadFinance(db: SupabaseClient, userId: string, now: Date)
   // A stream's older charges (an annual subscription's last price) can fall outside the window.
   const loaded = new Set(recent.map((r) => String(r.plaid_transaction_id ?? r.id)));
   const missing = [...new Set(streams.flatMap((s) => s.transactionIds))].filter((id) => !loaded.has(id));
-  const older: Row[] = [];
-  for (let i = 0; i < missing.length; i += 200) {
-    older.push(
-      ...(must(
-        "stream charges",
-        await db.from("v_transactions").select(TX_COLUMNS).eq("user_id", userId).in("plaid_transaction_id", missing.slice(i, i + 200))
-      ) as Row[])
-    );
-  }
+  const chunks = Array.from({ length: Math.ceil(missing.length / 200) }, (_, i) => missing.slice(i * 200, i * 200 + 200));
+  const older = (
+    await Promise.all(
+      chunks.map(async (ids) =>
+        must("stream charges", await db.from("v_transactions").select(TX_COLUMNS).eq("user_id", userId).in("plaid_transaction_id", ids)) as Row[]
+      )
+    )
+  ).flat();
   const txs = [...recent, ...older].filter((r) => accountIds.has(String(r.account_id))).map(toTx);
 
   const liabilityRows = must(

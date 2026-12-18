@@ -42,6 +42,6 @@ test.describe("cron routes", () => {
           .eq("user_id", E2E.allowedUser.id);
         return count;
       }, { timeout: 20_000 })
-      .toBe(3);
+      .toBe(6);
   });
 });

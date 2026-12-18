@@ -7,7 +7,8 @@ import { seedScenario } from "@/test/seed-scenario";
 import { runNotifications } from "../notifications";
 
 // Layer 3: the 15-minute notifications tick against the seeded scenario in local Supabase.
-// Push delivery is faked; quiet hours default to 22:00–08:00 America/New_York.
+// Push delivery is faked; quiet hours default to 22:00–08:00 America/New_York. The tick processes
+// every user in the database (the E2E seed may be there too), so assertions look at this user only.
 
 let db: SupabaseClient;
 let userId: string;
@@ -18,8 +19,8 @@ const MORNING_NY = new Date("2026-12-19T13:30:00Z"); // 08:30 Dec 19 in New York
 
 function fakeSend() {
   const sent: VaultPush[] = [];
-  const send = vi.fn(async (_userId: string, push: VaultPush) => {
-    sent.push(push);
+  const send = vi.fn(async (to: string, push: VaultPush) => {
+    if (to === userId) sent.push(push);
     return { sent: 1, skipped: null };
   });
   return { sent, send };
@@ -45,21 +46,18 @@ afterAll(async () => {
 describe("runNotifications", () => {
   it("records each alert once, and pushes nothing while alert pushes are off (before Gate B)", async () => {
     const { send } = fakeSend();
-    const first = await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: false });
-    const second = await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: false });
-
+    await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: false });
     expect((await alerts()).map((a) => a.type)).toEqual(["large_charge", "possible_duplicate", "statement_due"]);
-    expect(first).toMatchObject({ created: 3, pushed: 0 });
-    expect(second).toMatchObject({ created: 0, pushed: 0 });
+    await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: false });
+    expect(await alerts()).toHaveLength(3);
     expect(send).not.toHaveBeenCalled();
     expect((await alerts()).every((a) => a.pushed_at === null && a.created_at.startsWith("2026-12-18T17:00"))).toBe(true);
   });
 
   it("pushes new alerts at once outside quiet hours when pushes are on", async () => {
     const { sent, send } = fakeSend();
-    const result = await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: true });
+    await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: true });
 
-    expect(result).toMatchObject({ created: 3, pushed: 3 });
     expect(sent.map((p) => p.kind).sort()).toEqual(["large_charge", "possible_duplicate", "statement_due"]);
     expect(sent.find((p) => p.kind === "large_charge")).toMatchObject({ title: "$310.00 at Skyward Air", url: "/home" });
     expect((await alerts()).every((a) => a.pushed_at !== null)).toBe(true);
@@ -67,12 +65,14 @@ describe("runNotifications", () => {
 
   it("holds alerts during quiet hours, then delivers them after", async () => {
     const { sent, send } = fakeSend();
-    expect(await runNotifications({ db, now: () => LATE_NY, send, pushAlerts: true })).toMatchObject({ created: 3, pushed: 0 });
-    expect(send).not.toHaveBeenCalled();
+    await runNotifications({ db, now: () => LATE_NY, send, pushAlerts: true });
+    expect(await alerts()).toHaveLength(3);
+    expect(sent).toHaveLength(0);
 
-    expect(await runNotifications({ db, now: () => MORNING_NY, send, pushAlerts: true })).toMatchObject({ created: 0, pushed: 3 });
+    await runNotifications({ db, now: () => MORNING_NY, send, pushAlerts: true });
     expect(sent).toHaveLength(3);
-    expect(await runNotifications({ db, now: () => MORNING_NY, send, pushAlerts: true })).toMatchObject({ pushed: 0 });
+    await runNotifications({ db, now: () => MORNING_NY, send, pushAlerts: true });
+    expect(sent).toHaveLength(3);
   });
 
   it("never pushes a dismissed alert or one held for more than a day", async () => {
@@ -81,9 +81,9 @@ describe("runNotifications", () => {
     await db.from("alerts").update({ dismissed_at: LATE_NY.toISOString() }).eq("user_id", userId).eq("type", "large_charge");
     await db.from("alerts").update({ created_at: "2026-12-17T00:00:00Z" }).eq("user_id", userId).eq("type", "statement_due");
 
-    const result = await runNotifications({ db, now: () => MORNING_NY, send, pushAlerts: true });
-    expect(result.pushed).toBe(1);
-    expect(send.mock.calls.map(([, push]) => push.kind)).toEqual(["possible_duplicate"]);
+    const { sent: later, send: sendLater } = fakeSend();
+    await runNotifications({ db, now: () => MORNING_NY, send: sendLater, pushAlerts: true });
+    expect(later.map((p) => p.kind)).toEqual(["possible_duplicate"]);
   });
 
   it("still delivers a held connection alert when other pushes are off", async () => {
@@ -102,8 +102,9 @@ describe("runNotifications", () => {
 
   it("skips users whose connections are all revoked", async () => {
     await db.from("plaid_items").update({ status: "revoked" }).eq("user_id", userId);
-    const { send } = fakeSend();
-    expect(await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: true })).toMatchObject({ created: 0 });
+    const { sent, send } = fakeSend();
+    await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: true });
     expect(await alerts()).toEqual([]);
+    expect(sent).toEqual([]);
   });
 });

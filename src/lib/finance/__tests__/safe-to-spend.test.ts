@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { makeAccount, makeStream, makeTx } from "@/test/factories";
-import { collegeStudent, IDS } from "@/test/scenario";
+import { collegeStudent, IDS, shiftScenario } from "@/test/scenario";
 import { committedBills, owedOnCards, safeToSpend, usualDailySpendCents } from "../safe-to-spend";
 
 const s = collegeStudent();
@@ -143,6 +143,19 @@ describe("properties", () => {
           safeToSpend({ ...s, txs: [...s.txs, refund] }, s.now).safeCents >= base
         );
       })
+    );
+  });
+});
+
+describe("time translation", () => {
+  it("moving the whole scenario in time leaves safe to spend and the runway unchanged (E2E relies on this)", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: -400, max: 400 }), (days) => {
+        const moved = shiftScenario(s, days);
+        const r = safeToSpend(moved, moved.now);
+        return r.safeCents === 101_358 && r.runwayDays === 45 && r.committedCents === 6_799;
+      }),
+      { numRuns: 60 }
     );
   });
 });

@@ -1,4 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { dateKeyDayDiff, zonedDateKey } from "../src/lib/time-zone";
+import { collegeStudent, SCENARIO_NOW, shiftScenario } from "../src/test/scenario";
+import { seedScenario } from "../src/test/seed-scenario";
 import { E2E } from "./support/constants";
 
 // Creates the two local test users with fixed ids, so ALLOWED_USER_ID is known up front.
@@ -23,29 +26,24 @@ export default async function globalSetup() {
   await seedConnections(admin);
 }
 
-// Synthetic connections for the owner (Rule zero: no real data). The token is a placeholder
-// that is never decrypted: E2E never calls Plaid.
+// Synthetic data for the owner (Rule zero: no real data): the "college student's two months"
+// scenario every test layer shares, moved so its "now" is today, plus one broken connection and
+// two alerts. Tokens are placeholders that are never decrypted: E2E never calls Plaid.
 async function seedConnections(admin: SupabaseClient) {
   const userId = E2E.allowedUser.id;
   const must = (what: string, error: { message: string } | null) => {
     if (error) throw new Error(`E2E seed (${what}) failed: ${error.message}`);
   };
-  const { data: items, error: itemError } = await admin
+  const days = dateKeyDayDiff(zonedDateKey(SCENARIO_NOW, "America/New_York"), zonedDateKey(new Date(), "America/New_York"));
+  const scenario = shiftScenario(collegeStudent(), days);
+  await seedScenario(admin, userId, { ...scenario, now: new Date() }, { itemPrefix: "e2e" });
+
+  const { data: tartan, error: itemError } = await admin
     .from("plaid_items")
-    .insert([
+    .insert(
       {
         user_id: userId,
-        plaid_item_id: "e2e-item-platypus",
-        institution_id: "ins_109508",
-        institution_name: "First Platypus Bank",
-        access_token_enc: "\\x00",
-        products: ["transactions", "liabilities"],
-        historical_update_complete: true,
-        last_synced_at: new Date().toISOString(),
-      },
-      {
-        user_id: userId,
-        plaid_item_id: "e2e-item-gingham",
+        plaid_item_id: "e2e-item-tartan",
         institution_id: "ins_109511",
         institution_name: "Tartan Bank",
         access_token_enc: "\\x00",
@@ -54,19 +52,26 @@ async function seedConnections(admin: SupabaseClient) {
         error_code: "ITEM_LOGIN_REQUIRED",
         historical_update_complete: true,
       },
-    ], { defaultToNull: false })
-    .select("id, plaid_item_id");
-  must("items", itemError);
-  const platypus = items!.find((i) => i.plaid_item_id === "e2e-item-platypus")!.id;
-  const tartan = items!.find((i) => i.plaid_item_id === "e2e-item-gingham")!.id;
+      { defaultToNull: false }
+    )
+    .select("id")
+    .single();
+  must("broken item", itemError);
   must(
-    "accounts",
+    "broken item account",
     (
-      await admin.from("accounts").insert([
-        { user_id: userId, item_id: platypus, plaid_account_id: "e2e-checking", name: "Plaid Checking", mask: "2210", type: "depository", subtype: "checking", current_balance: 1954.12, available_balance: 1904.12, is_spending_cash: true },
-        { user_id: userId, item_id: platypus, plaid_account_id: "e2e-card", name: "Plaid Credit Card", mask: "7761", type: "credit", subtype: "credit card", current_balance: 86.4, credit_limit: 3000 },
-        { user_id: userId, item_id: tartan, plaid_account_id: "e2e-savings", name: "Tartan Savings", mask: "5530", type: "depository", subtype: "savings", current_balance: 236.43 },
-      ], { defaultToNull: false })
+      await admin
+        .from("accounts")
+        .insert({ user_id: userId, item_id: tartan!.id, plaid_account_id: "e2e-tartan-savings", name: "Tartan Savings", mask: "5531", type: "depository", subtype: "savings", current_balance: 236.43 })
+    ).error
+  );
+  must(
+    "alerts",
+    (
+      await admin.from("alerts").insert([
+        { user_id: userId, type: "large_charge", dedupe_key: "e2e-flight", payload: { title: "$310.00 at Skyward Air", body: "On Gold 1004, Wednesday.", url: "/home" } },
+        { user_id: userId, type: "possible_duplicate", dedupe_key: "e2e-books-1:e2e-books-2", payload: { title: "Campus Bookstore charged $45.99 twice", body: "Worth a look.", url: "/home" } },
+      ])
     ).error
   );
 }

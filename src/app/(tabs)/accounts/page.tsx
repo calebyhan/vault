@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LinkInstitution, ReconnectButton, SyncNowButton } from "@/components/accounts/AccountActions";
 import { TabPage } from "@/components/layout/TabPage";
-import { splitCents } from "@/lib/finance/money";
+import { Amount } from "@/components/money/Amount";
 import { getAccountsView } from "@/lib/queries/accounts";
 import { getSession } from "@/lib/supabase/server";
 
@@ -10,18 +10,6 @@ export const dynamic = "force-dynamic";
 
 // M1 scope: connection health, balances by institution, the slot meter, Sync now and linking.
 // The net worth block and card utilization bars arrive with lib/finance in M3.
-
-function Amount({ cents }: { cents: number | null }) {
-  if (cents === null) return <span className="text-ink-soft">—</span>;
-  const { whole, cents: fraction, negative } = splitCents(cents);
-  return (
-    <span className="whitespace-nowrap">
-      {negative ? "\u2212" : ""}
-      {whole}
-      <span className="text-ink-soft">{fraction}</span>
-    </span>
-  );
-}
 
 async function loadView() {
   const { supabase } = await getSession();

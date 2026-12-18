@@ -1,0 +1,19 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { buildHome, type AlertRow, type HomeView } from "@/lib/views/home";
+import { loadFinance } from "./finance";
+
+/** Home tab data, read with the user's own client (RLS). */
+export async function getHomeView(db: SupabaseClient, userId: string, now: Date): Promise<HomeView> {
+  const [data, alerts] = await Promise.all([
+    loadFinance(db, userId, now),
+    db
+      .from("alerts")
+      .select("id, type, created_at, payload")
+      .eq("user_id", userId)
+      .is("dismissed_at", null)
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
+  if (alerts.error) throw new Error(`Couldn't load alerts: ${alerts.error.message}`);
+  return buildHome(data, (alerts.data ?? []) as AlertRow[], now);
+}

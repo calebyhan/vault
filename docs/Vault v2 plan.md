@@ -1083,6 +1083,9 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
   - **Runway states:** short < $0, tight < 7 days, otherwise comfortable. The 7–13 day range the visual spec left open reads as comfortable.
   - **Radar totals** leave out quiet streams. Card payments and transfers aren't subscriptions; one shared `isBillStream` rule decides that for the radar and for committed bills.
   - **Alerts only look at recent activity:** a charge must have been stored in the last 72 hours and be dated in the last 7 days. Price increases use the radar's >3% rule, and the newest charge must be in the last 7 days. A possible duplicate needs the same merchant key and amount at most 1 day apart (Plaid gives dates, not times). The median rule for large charges needs at least 5 charges in that category over 8 weeks. Keys use the pending id a posted row replaced, so one charge alerts once.
+  - **Runway strip notches aren't tap targets.** Thirty ticks on a phone are about 11 px each, far under the 44 px minimum. The strip names up to three bills under their days, tapping it opens the breakdown sheet, and Coming up lists every bill and card due date. Card due dates are notches too (money leaves that day), though they're already counted in "owed on cards".
+  - **Home's status line** reports the oldest sync among working connections. A broken connection shows its own banner, and the number gets a "may be off" line.
+  - **The E2E seed is the scenario moved to today.** Safe to spend doesn't change when the whole scenario moves in time (a property test checks this), so E2E asserts the same $1,014 on any date.
   - **Alert pushes stay off for real data until Gate B sign-off.** The notifications tick records alerts in the Home inbox. Pushing them (other than connection broken, live since M1) waits for a switch I turn on after Gate B.
 
 **M4: Weekly recap and polish.**

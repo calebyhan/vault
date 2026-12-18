@@ -108,3 +108,23 @@ export function collegeStudent(): Scenario {
 
   return { now: SCENARIO_NOW, accounts, txs, streams, liabilities, settings: { ...DEFAULT_SETTINGS } };
 }
+
+const shiftKey = (key: string | null, days: number) => (key === null ? null : day(key, days));
+const shiftIso = (iso: string, days: number) => new Date(Date.parse(iso) + days * 86_400_000).toISOString();
+
+/** The same scenario moved `days` later, so E2E (which runs on the real clock) sees it as "now". */
+export function shiftScenario(s: Scenario, days: number): Scenario {
+  return {
+    ...s,
+    now: new Date(s.now.getTime() + days * 86_400_000),
+    txs: s.txs.map((t) => ({ ...t, date: day(t.date, days), authorizedDate: shiftKey(t.authorizedDate, days), createdAt: shiftIso(t.createdAt, days) })),
+    streams: s.streams.map((st) => ({ ...st, lastDate: shiftKey(st.lastDate, days), predictedNextDate: shiftKey(st.predictedNextDate, days) })),
+    liabilities: s.liabilities.map((l) => ({
+      ...l,
+      lastStatementIssueDate: shiftKey(l.lastStatementIssueDate, days),
+      nextPaymentDueDate: shiftKey(l.nextPaymentDueDate, days),
+      lastPaymentDate: shiftKey(l.lastPaymentDate, days),
+    })),
+    settings: { ...s.settings, nextIncomeDate: shiftKey(s.settings.nextIncomeDate, days) },
+  };
+}
