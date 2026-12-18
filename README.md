@@ -63,6 +63,7 @@ If `supabase start` fails after `supabase link`, the link step pinned the hosted
 | Sync engine against local Supabase | `npm run test:int` (after exporting `supabase status -o env`, below) | every push (`ci.yml`) |
 | Client bundle check | `npm run build && npm run check:bundle` | every push (`ci.yml`) |
 | Live Plaid Sandbox | `npm run record:sandbox` (`-- --write` saves fixtures) | nightly (`sandbox-live.yml`), never required |
+| Live Link flow (Gate A) | `npm run build` with the E2E env (see above), then `npm run e2e:live`: real Plaid Link in Chromium, link → duplicate refused → `reset_login` → Reconnect in update mode | by hand; needs the Sandbox keys in `.env.local` |
 | Real Plaid webhooks | `ngrok http 8787`, then `WEBHOOK_TUNNEL_URL=https://… npm run record:webhook` (saves fixtures when all verify) | by hand, when the webhook format may have changed |
 | Fixture leak check | `npm run check:fixtures` | every push (`ci.yml`) |
 | End-to-end + axe (Playwright) | see below | pull requests to `main` (`e2e.yml`) |

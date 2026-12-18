@@ -179,6 +179,10 @@ Vercel Hobby functions stop after 300 s. ~~Each page is a checkpoint: if time ru
   - `PENDING_EXPIRATION` carries `consent_expiration_time`, which is now stored in `plaid_items.consent_expires_at`.
   - Every captured webhook (6) passed vault's verifier against the key Plaid served for its `kid`. JWT payloads hold only `iat` and `request_body_sha256`, and the headers carry `alg: ES256` and `kid`.
   - The bodies, JWTs and that public key are in `src/test/fixtures/plaid/webhooks/`. `webhook-recorded.test.ts` checks them offline, including a one-character tamper, a replay six minutes later, an expired key and a wrong key.
+- **Plaid Link observed live (Dec 18, `npm run e2e:live`).**
+  - New link goes: phone number (vault skips it with "Continue without phone number") → institution search → credentials → "Your accounts" (every account preselected and locked) → **"Vault is building something new. You're helping them test by sharing your account data." → Share data**. That last screen is the Trial plan's disclosure, and it will show in M2 with real banks too.
+  - Update mode asks only for the password, with the username prefilled.
+  - Linking an already-linked institution completes in Link, then vault refuses it before exchanging the public token.
 - OAuth on the web works without a `redirect_uri` (Link opens the bank in a pop-up, or a new tab on mobile web); webviews need one, and Plaid says nothing about installed PWAs. **So M2 links real banks from a desktop browser**, not the installed app.
 
 ## Supabase schema
