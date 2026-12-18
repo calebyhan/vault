@@ -41,7 +41,7 @@ Slots 1–4 are the accounts I use today and get linked in M2. Slots 5–7 are h
 | 1 | Chase | Checking, credit cards | `transactions`; `liabilities` if supported | OAuth. Included in Trial (the Dashboard shows “Automatic bank access”, Dec 17) |
 | 2 | American Express | Credit cards | `transactions`; `liabilities` if supported | OAuth. Covered by “Automatic bank access” on Trial; `/institutions/get_by_id` before linking |
 | 3 | Bank of America | Checking, credit cards | `transactions`; `liabilities` if supported | OAuth. Included in Trial |
-| 4 | Fidelity | Brokerage, retirement (no cash management account) | `investments` only | **Unknown on Trial.** There is no way to request it on Trial (see below). Try it last in M2; if Link doesn’t offer it, no Item is created and no slot is spent |
+| 4 | Fidelity | Brokerage, retirement (no cash management account) | `investments` only | **Works on Trial: linked Dec 18, 2026 (M2).** There was no way to request it on Trial (see below), so it was tried last |
 | 5 | Robinhood (future) | Brokerage, and the Gold Card or Robinhood Banking if I ever use them | `investments`; `transactions` if it has cash or card accounts | Plaid’s Investments product supports Robinhood, including tax lots |
 | 6 | Capital One (future) | Credit cards, including any Discover card | `transactions`; `liabilities` if supported | OAuth. Check with `/institutions/get_by_id` before linking |
 | 7 | Citi (future) | Credit cards | `transactions`; `liabilities` if supported | OAuth. Check with `/institutions/get_by_id` before linking |
@@ -1055,6 +1055,10 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 
 - Set Production env vars on Vercel only. Link Chase and compare a full month of transactions and the balances with the bank’s site. Then link Amex and BofA, and Fidelity once access is granted.
 - Start the daily `balance_snapshots` cron job here, not in M3, because the net worth line in the recap needs history to compare against.
+  *Progress (Dec 18, 2026):*
+  - Production keys are set in Vercel (Production scope only). Chase is linked, and a month of its transactions and its balances match the bank's site. Amex, BofA and Fidelity are linked: 4 of 10 slots used.
+  - The snapshot job is scheduled on cron-job.org, and its first run wrote a row.
+  - Found in Production: `NEXT_PUBLIC_APP_URL` was blank in Vercel. The webhook URL needs it, so link-token creation failed before reaching Plaid, with no Item and no slot used. Fixed by setting it to the production URL. Next.js inlines `NEXT_PUBLIC_*` at build time, so it needed a redeploy.
   *Built in M2 (Dec 18, 2026):*
   - `POST /api/cron/snapshot` answers 202 at once and does the work in `after()`. Syncing every Item can take longer than a cron service waits; results and failures go to the function log.
   - It first runs `syncItem` on every `ok` Item, so the balances are today's and a missed webhook gets caught up within a day. Items that need repair aren't synced but keep their last known balance. Revoked Items are left out.
@@ -1103,7 +1107,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - [x] I pay every card in full, so safe to spend subtracts each card’s full current balance.
 - [x] Income is irregular (parents + odd sources), so safe to spend has no payday. It shows runway at my usual pace, with an optional next income date.
 - [ ] Preview deployments and Supabase (found while deploying M0, decide before M1): there is one Supabase project, so a Preview deploy with Plaid Sandbox keys would write Sandbox Items into the same `plaid_items` table the slot guard counts, and mix fake data with real. For now Preview has no `ALLOWED_USER_ID` (it fails closed) and gets no Plaid keys. Options: keep Preview locked and develop against local Supabase (free, recommended), or a second free Supabase project for Preview (uses the free tier's second slot).
-- [ ] Does Fidelity work on Trial? It can’t be requested there; find out by trying it last in M2 (no slot is spent if Link refuses it).
+- [x] Does Fidelity work on Trial? It can’t be requested there. **Yes:** it linked on Dec 18, 2026 in M2, with `investments` only.
 - [x] Does Mona Sans have `tnum`? Yes, with a small width drift; Martian Grotesk has none, so Mona Sans stays (Typography).
 
 **Later ideas (v2.1 and beyond)**
