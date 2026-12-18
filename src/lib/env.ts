@@ -107,3 +107,11 @@ export function getWebPushSubject() {
 export function getCronSecret() {
   return process.env.CRON_SECRET ?? "";
 }
+
+/**
+ * Pushes for lib/finance alerts (statement due, utilization, price, large charge, duplicate).
+ * Off until Gate B is signed off: set ALERT_PUSHES=on in Vercel then. Connection alerts push regardless.
+ */
+export function alertPushesEnabled() {
+  return process.env.ALERT_PUSHES === "on";
+}

@@ -35,13 +35,14 @@ If `supabase start` fails after `supabase link`, the link step pinned the hosted
 | Added in | Variable | Notes |
 | --- | --- | --- |
 | M0 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` | Vault's own Supabase project, never axis's |
-| M0 | `NEXT_PUBLIC_APP_URL` | e.g. `https://<project>.vercel.app` |
+| M0 | `NEXT_PUBLIC_APP_URL` | e.g. `https://<project>.vercel.app`. Required: the Plaid webhook URL is built from it, and Next.js inlines it at build time, so changing it needs a redeploy |
 | M0 | `ALLOWED_USER_ID` | The one Supabase user allowed in. Unset in production = nobody gets past `/login` (fail closed) |
 | M0 | `NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` | VAPID keys: `npx web-push generate-vapid-keys`. Subject is a `mailto:` |
 | M0 | `CRON_SECRET` | cron-job.org sends `Authorization: Bearer <CRON_SECRET>` |
 | M1 | `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox` | Sandbox everywhere except Vercel Production |
 | M1 | `TOKEN_ENCRYPTION_KEY` | 32 random bytes, base64: `openssl rand -base64 32` |
 | M2 | Production `PLAID_SECRET`, `PLAID_ENV=production` | Vercel **Production** scope only |
+| M3 | `ALERT_PUSHES=on` | Leave **unset** until Gate B is signed off. Off: alerts appear in Home's inbox but aren't pushed (connection alerts always push) |
 | M4 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Groq, OpenAI-compatible, Zero Data Retention on |
 
 ### Scheduled jobs
@@ -50,7 +51,7 @@ If `supabase start` fails after `supabase link`, the link step pinned the hosted
 
 | Job | Schedule | From |
 | --- | --- | --- |
-| `notifications` | every 15 minutes | M0 (keeps Supabase awake); alerts in M3, recap in M4 |
+| `notifications` | every 15 minutes | Records alerts (M3) and delivers them outside quiet hours, held ones up to a day later; keeps Supabase awake. Recap in M4 |
 | `snapshot` | daily, 23:30 America/New_York | M2: answers 202 at once, then syncs every healthy Item and writes one `balance_snapshots` row per account (results in the Vercel function log) |
 | `recap` | manual only | M4 |
 

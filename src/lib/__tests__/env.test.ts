@@ -73,3 +73,14 @@ describe("getTokenEncryptionKey", () => {
     expect(() => getTokenEncryptionKey()).toThrow(/TOKEN_ENCRYPTION_KEY/);
   });
 });
+
+describe("alertPushesEnabled", () => {
+  it("is off unless ALERT_PUSHES is exactly 'on' (Gate B sign-off turns it on)", async () => {
+    const { alertPushesEnabled } = await import("../env");
+    for (const [value, expected] of [[undefined, false], ["", false], ["true", false], ["ON", false], ["on", true]] as const) {
+      if (value === undefined) vi.stubEnv("ALERT_PUSHES", undefined as unknown as string);
+      else vi.stubEnv("ALERT_PUSHES", value);
+      expect(alertPushesEnabled()).toBe(expected);
+    }
+  });
+});

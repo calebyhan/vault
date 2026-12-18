@@ -1,7 +1,9 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { isCronAuthorized } from "@/lib/cron/auth";
-import { getCronSecret, isProductionRuntime } from "@/lib/env";
+import { alertPushesEnabled, getCronSecret, isProductionRuntime } from "@/lib/env";
+import { runNotifications } from "@/lib/jobs/notifications";
 import { runSnapshot } from "@/lib/jobs/snapshot";
+import { sendPushToUser } from "@/lib/notifications/send";
 import { syncDeps } from "@/lib/plaid/server";
 import { syncItem } from "@/lib/plaid/sync";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -14,16 +16,21 @@ export const maxDuration = 300;
 type JobResult = { status: number; body: Record<string, unknown> };
 
 const JOBS: Record<string, () => Promise<JobResult>> = {
-  // Every 15 minutes. M3 adds alerts; M4 adds the recap check and AI categorization.
-  // Until then it makes one cheap query, which keeps the free Supabase project from pausing.
+  // Every 15 minutes: record and deliver alerts (M3); M4 adds the recap check and AI categorization.
+  // Its queries also keep the free Supabase project from pausing.
   notifications: async () => {
-    const supabase = createAdminClient();
-    const { error } = await supabase.from("push_subscriptions").select("id", { count: "exact", head: true });
-    if (error) {
-      console.error("[cron] notifications keep-alive query failed", { code: error.code, message: error.message });
-      return { status: 500, body: { error: "Database query failed" } };
+    try {
+      const result = await runNotifications({
+        db: createAdminClient(),
+        now: () => new Date(),
+        send: sendPushToUser,
+        pushAlerts: alertPushesEnabled(),
+      });
+      return { status: 200, body: { ...result } };
+    } catch (err) {
+      console.error("[cron] notifications failed", { message: err instanceof Error ? err.message : String(err) });
+      return { status: 500, body: { error: "Notifications run failed" } };
     }
-    return { status: 200, body: { ran: [] } };
   },
   // Daily balance_snapshots (M2): schedule once a day, late evening in settings.time_zone.
   snapshot: async () => {
