@@ -1074,6 +1074,16 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - [ ] Liabilities due dates and statement balances match the issuers’ sites
 
 **M3: Features.** TDD for `lib/finance` (`isSpending`, safe to spend, radar flags, alert triggers), then the Home tab, the Recurring tab, and the 15-minute notifications cron job with quiet hours.
+- **Activity added to M3 (Dec 18, 2026).** No milestone listed the Activity tab, but its overrides (`spending_override`, `income_override`, category) feed `isSpending` and `isIncome`, and Gate B's income check needs them. So it's built at the end of M3.
+- *Decisions made while building `lib/finance` (Dec 18, 2026):*
+  - **Own-transfer matching** pairs a `TRANSFER_IN` only with a `TRANSFER_OUT` or `LOAN_PAYMENTS` outflow of the same amount on another account within 3 days, each outflow used once. Matching any outflow would let a $300 purchase cancel a $300 deposit from my parents.
+  - **Owed on cards** = `current_balance` + the card's pending rows. Whether an issuer already includes pending in `current` is a Gate B check per issuer; if one does, this becomes a per-account setting.
+  - **Committed bills** use the stream's last amount (so a price increase counts at once), falling back to the average. A weekly stream repeats for every week in the horizon. A charge Plaid predicted but hasn't seen yet counts as due today. Quiet streams are left out.
+  - **Usual daily spending** averages the 56 days before today, not including today.
+  - **Runway states:** short < $0, tight < 7 days, otherwise comfortable. The 7–13 day range the visual spec left open reads as comfortable.
+  - **Radar totals** leave out quiet streams. Card payments and transfers aren't subscriptions; one shared `isBillStream` rule decides that for the radar and for committed bills.
+  - **Alerts only look at recent activity:** a charge must have been stored in the last 72 hours and be dated in the last 7 days. Price increases use the radar's >3% rule, and the newest charge must be in the last 7 days. A possible duplicate needs the same merchant key and amount at most 1 day apart (Plaid gives dates, not times). The median rule for large charges needs at least 5 charges in that category over 8 weeks. Keys use the pending id a posted row replaced, so one charge alerts once.
+  - **Alert pushes stay off for real data until Gate B sign-off.** The notifications tick records alerts in the Home inbox. Pushing them (other than connection broken, live since M1) waits for a switch I turn on after Gate B.
 
 **M4: Weekly recap and polish.**
 - TDD in this order: `recap-facts`, `rankHighlights`, the template, the validator, eligibility. Then `llm.ts`, the prompt, the recap check in the notifications tick, and the card.

@@ -1,5 +1,5 @@
 import { addDateKeyDays, dateKeyDayDiff, safeTimeZone, zonedDateKey } from "@/lib/time-zone";
-import { isQuiet, nextOccurrence } from "./cadence";
+import { isBillStream, isQuiet, nextOccurrence } from "./cadence";
 import { makeClassifier } from "./classify";
 import type { FinAccount, FinSettings, FinStream, FinTx } from "./types";
 
@@ -17,12 +17,6 @@ export type Bill = {
   date: string;
   amountCents: number;
 };
-
-/** Card payments and transfers are already in "owed on cards", so they're never a bill. */
-function isBillStream(stream: FinStream): boolean {
-  const pfc = stream.pfcPrimary ?? "";
-  return stream.direction === "outflow" && stream.isActive && !pfc.startsWith("TRANSFER_") && pfc !== "LOAN_PAYMENTS";
-}
 
 /** What each card owes now: its current balance plus pending charges (Gate B checks this per issuer). */
 export function owedOnCards(accounts: FinAccount[], txs: FinTx[]): { accountId: string; owedCents: number }[] {

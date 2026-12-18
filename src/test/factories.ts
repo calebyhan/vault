@@ -32,6 +32,7 @@ export function makeTx(overrides: Partial<FinTx> = {}): FinTx {
     authorizedDate: date,
     amountCents: 1000,
     pending: false,
+    pendingTransactionId: null,
     name: "SYNTHETIC MERCHANT",
     merchantName: "Synthetic Merchant",
     merchantKey: "synthetic merchant",

@@ -26,6 +26,8 @@ export type FinTx = {
   authorizedDate: string | null;
   amountCents: number;
   pending: boolean;
+  /** On a posted row: the Plaid id of the pending row it replaced (keeps alert dedupe stable). */
+  pendingTransactionId: string | null;
   name: string | null;
   merchantName: string | null;
   merchantKey: string | null;

@@ -54,6 +54,12 @@ export function nextOccurrence(dateKey: string, frequency: Frequency): string | 
   }
 }
 
+/** A bill or subscription: an active outflow that isn't a card payment or a transfer (those are in "owed on cards"). */
+export function isBillStream(stream: FinStream): boolean {
+  const pfc = stream.pfcPrimary ?? "";
+  return stream.direction === "outflow" && stream.isActive && !pfc.startsWith("TRANSFER_") && pfc !== "LOAN_PAYMENTS";
+}
+
 /** No charge in more than 1.5 cycles: probably cancelled (the radar's "quiet" flag). */
 export function isQuiet(stream: FinStream, today: string): boolean {
   const period = periodDays(stream.frequency);
