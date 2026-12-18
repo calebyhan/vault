@@ -79,7 +79,7 @@ export async function sendPushToUser(userId: string, push: VaultPush): Promise<S
         await sendNotification(toPushSubscription(row), payload);
         sent += 1;
       } catch (err) {
-        const statusCode = (err as { statusCode?: number }).statusCode;
+        const { statusCode, body } = err as { statusCode?: number; body?: string };
         if (statusCode === 404 || statusCode === 410) {
           // The browser dropped this subscription; forget it.
           await supabase.from("push_subscriptions").delete().eq("id", row.id);
@@ -89,6 +89,8 @@ export async function sendPushToUser(userId: string, push: VaultPush): Promise<S
         console.error("[notifications] Push send failed", {
           subscriptionId: row.id,
           statusCode,
+          // The push service's reason, e.g. Apple's {"reason":"BadJwtToken"}. Contains no keys.
+          body: typeof body === "string" ? body.slice(0, 300) : undefined,
           kind: push.kind,
           error: err instanceof Error ? err.message : String(err),
         });
