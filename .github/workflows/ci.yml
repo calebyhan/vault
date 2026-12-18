@@ -65,3 +65,6 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
           NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+      - name: Client bundle check (no secrets or server-only code)
+        run: npm run check:bundle
