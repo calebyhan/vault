@@ -1,7 +1,7 @@
 name: ci
 
 # Required check (Testing strategy → CI). Production keys never reach CI; nothing here
-# needs a secret. Record/replay sync tests join this workflow in M1.
+# needs a secret.
 
 on:
   push:
@@ -47,10 +47,16 @@ jobs:
         with:
           version: 2.84.2
 
-      - name: Database tests (pgTAP on local Supabase)
+      - name: Start local Supabase
         run: |
-          supabase db start
-          supabase test db
+          supabase start
+          supabase status -o env | sed 's/^/SUPABASE_/' | tr -d '"' >> "$GITHUB_ENV"
+
+      - name: Database tests (pgTAP)
+        run: supabase test db
+
+      - name: Sync engine tests (replay into local Supabase)
+        run: npm run test:int
 
       - name: Build
         run: npm run build

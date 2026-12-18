@@ -14,6 +14,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+    // Integration tests need local Supabase; they run from vitest.integration.config.ts.
+    exclude: ["**/node_modules/**", "**/*.int.test.ts"],
     env: { TZ: "UTC" },
     coverage: {
       provider: "v8",
