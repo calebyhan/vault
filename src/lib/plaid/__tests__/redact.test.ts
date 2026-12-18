@@ -61,6 +61,25 @@ describe("plaidErrorSummary", () => {
     expect(JSON.stringify(summary)).not.toContain("access-");
   });
 
+  it("reads the new SDK's PlaidError (statusCode + body)", () => {
+    const sdkError = Object.assign(new Error("Status code: 400"), {
+      statusCode: 400,
+      body: {
+        error_type: "TRANSACTIONS_ERROR",
+        error_code: "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION",
+        error_message: "data was updated during pagination",
+        request_id: "req-456",
+      },
+    });
+    expect(plaidErrorSummary(sdkError)).toEqual({
+      status: 400,
+      type: "TRANSACTIONS_ERROR",
+      code: "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION",
+      message: "data was updated during pagination",
+      requestId: "req-456",
+    });
+  });
+
   it("handles non-Plaid errors", () => {
     expect(plaidErrorSummary(new Error("socket hang up"))).toEqual({
       status: null,

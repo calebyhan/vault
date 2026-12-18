@@ -34,11 +34,14 @@ export type PlaidErrorSummary = {
  * body, access token included, so the error object itself must never be logged.
  */
 export function plaidErrorSummary(err: unknown): PlaidErrorSummary {
+  // New SDK (plaid ≥ 51): PlaidError { statusCode, body }. Legacy/axios: { response: { status, data } }.
+  const sdk = err as { statusCode?: number; body?: unknown } | null;
   const response = (err as { response?: { status?: number; data?: Record<string, unknown> } } | null)?.response;
-  const data = response?.data;
+  const data = (sdk?.body && typeof sdk.body === "object" ? sdk.body : response?.data) as Record<string, unknown> | undefined;
+  const status = sdk?.statusCode ?? response?.status ?? null;
   if (data && typeof data.error_code === "string") {
     return {
-      status: response?.status ?? null,
+      status,
       type: typeof data.error_type === "string" ? data.error_type : null,
       code: data.error_code,
       message: redactString(String(data.error_message ?? "")),
@@ -46,5 +49,5 @@ export function plaidErrorSummary(err: unknown): PlaidErrorSummary {
     };
   }
   const message = err instanceof Error ? err.message : String(err);
-  return { status: response?.status ?? null, type: null, code: null, message: redactString(message), requestId: null };
+  return { status, type: null, code: null, message: redactString(message), requestId: null };
 }

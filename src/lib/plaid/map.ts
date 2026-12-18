@@ -1,5 +1,7 @@
-import type { Transaction } from "plaid";
+import type { Plaid } from "plaid";
 import { merchantKey } from "@/lib/finance/merchant-key";
+
+type Transaction = Plaid.Transaction;
 
 /** One row of apply_transactions_sync's p_added / p_modified arrays (see migration 003). */
 export type ApplyRow = {
