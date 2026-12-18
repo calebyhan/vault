@@ -9,7 +9,7 @@ git -C ../axis diff 4aa8b3c..HEAD -- src/lib/time-zone.ts
 
 **Axis commit:** `4aa8b3c` ("see previous exercises"), ported Dec 17, 2026.
 
-Axis's own `CLAUDE.md` is out of date (it says "No LLM APIs", but axis has a Gemini client). The code at `4aa8b3c` was the reference, not that file.
+Axis's own contributor notes are out of date (they say "No LLM APIs", but axis has a Gemini client). The code at `4aa8b3c` was the reference, not those notes.
 
 ## Copied as-is
 
