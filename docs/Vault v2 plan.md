@@ -1055,6 +1055,11 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 
 - Set Production env vars on Vercel only. Link Chase and compare a full month of transactions and the balances with the bank’s site. Then link Amex and BofA, and Fidelity once access is granted.
 - Start the daily `balance_snapshots` cron job here, not in M3, because the net worth line in the recap needs history to compare against.
+  *Built in M2 (Dec 18, 2026):*
+  - `POST /api/cron/snapshot` answers 202 at once and does the work in `after()`. Syncing every Item can take longer than a cron service waits; results and failures go to the function log.
+  - It first runs `syncItem` on every `ok` Item, so the balances are today's and a missed webhook gets caught up within a day. Items that need repair aren't synced but keep their last known balance. Revoked Items are left out.
+  - Then it upserts one row per account (hidden ones included) on (`account_id`, `snapshot_date`). The date is today in `settings.time_zone`, or America/New_York without a settings row, so a rerun replaces that day's row.
+  - Scheduled on cron-job.org daily at 23:30 America/New_York, so a date's row is that day's closing balance. The Sunday rows feed the recap's net worth change.
 
 **Gate B: Data trust gate**
 

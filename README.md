@@ -51,7 +51,7 @@ If `supabase start` fails after `supabase link`, the link step pinned the hosted
 | Job | Schedule | From |
 | --- | --- | --- |
 | `notifications` | every 15 minutes | M0 (keeps Supabase awake); alerts in M3, recap in M4 |
-| `snapshot` | daily | M2 |
+| `snapshot` | daily, 23:30 America/New_York | M2: answers 202 at once, then syncs every healthy Item and writes one `balance_snapshots` row per account (results in the Vercel function log) |
 | `recap` | manual only | M4 |
 
 ## Testing
