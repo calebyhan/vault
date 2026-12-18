@@ -8,11 +8,11 @@ const AlertId = z.string().uuid();
 
 /** Dismiss an alert from Needs attention. RLS and the column grant limit this to my own dismissed_at. */
 export async function dismissAlert(id: string): Promise<{ ok: boolean }> {
-  const parsed = AlertId.safeParse(id);
-  if (!parsed.success) return { ok: false };
-  // Server actions can be POSTed from anywhere the page is reachable: check the session again.
+  // Server actions can be POSTed from anywhere the page is reachable: check the session first.
   const { supabase, user } = await getSession();
   if (!user) return { ok: false };
+  const parsed = AlertId.safeParse(id);
+  if (!parsed.success) return { ok: false };
   const { error } = await supabase
     .from("alerts")
     .update({ dismissed_at: new Date().toISOString() })
