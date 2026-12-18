@@ -27,24 +27,27 @@ export async function POST() {
   const now = Date.now();
   const store = syncStore(db);
   const deps = syncDeps();
-  const results = [];
 
-  for (const item of items ?? []) {
-    let refreshed = false;
-    if (shouldRequestRefresh(item.refresh_requested_at, item.products, now)) {
-      try {
-        const { accessToken } = await store.loadItem(item.id);
-        await getPlaidClient().transactions.refresh({ access_token: accessToken });
-        await db.from("plaid_items").update({ refresh_requested_at: new Date(now).toISOString() }).eq("id", item.id);
-        refreshed = true;
-      } catch (err) {
-        // A failed refresh doesn't stop the sync; syncItem records any Item error itself.
-        console.error("[plaid] refresh failed", { itemId: item.id, ...plaidErrorSummary(err) });
+  // Items are independent (each has its own lease), so run them side by side to stay well
+  // inside the 300 s function limit.
+  const results = await Promise.all(
+    (items ?? []).map(async (item) => {
+      let refreshed = false;
+      if (shouldRequestRefresh(item.refresh_requested_at, item.products, now)) {
+        try {
+          const { accessToken } = await store.loadItem(item.id);
+          await getPlaidClient().transactions.refresh({ access_token: accessToken });
+          await db.from("plaid_items").update({ refresh_requested_at: new Date(now).toISOString() }).eq("id", item.id);
+          refreshed = true;
+        } catch (err) {
+          // A failed refresh doesn't stop the sync; syncItem records any Item error itself.
+          console.error("[plaid] refresh failed", { itemId: item.id, ...plaidErrorSummary(err) });
+        }
       }
-    }
-    const result = await syncItem(item.id, deps);
-    results.push({ itemId: item.id, refreshed, outcome: result.outcome, added: result.added });
-  }
+      const result = await syncItem(item.id, deps);
+      return { itemId: item.id, refreshed, outcome: result.outcome, added: result.added };
+    })
+  );
 
   return NextResponse.json({ ok: true, results });
 }
