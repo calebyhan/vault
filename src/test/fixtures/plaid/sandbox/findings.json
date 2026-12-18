@@ -1,0 +1,9 @@
+{
+  "midPaginationResume": {
+    "ok": true,
+    "detail": "392 via resume 30 s later vs 392 via full pull",
+    "attempts": 1
+  },
+  "mutationRestartsSoFar": 1,
+  "checkedAt": "2026-12-18T18:21:03.646Z"
+}
