@@ -9,9 +9,30 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const next = sanitizeNextPath(searchParams.get("next"));
 
+  // Supabase sends OAuth failures back as query params instead of a code.
+  // Log the error fields only, never the code or any token.
+  const providerError = searchParams.get("error");
+  if (providerError) {
+    console.error("[auth] sign-in provider returned an error", {
+      error: providerError,
+      errorCode: searchParams.get("error_code"),
+      description: searchParams.get("error_description"),
+    });
+  } else if (!code) {
+    console.error("[auth] callback reached without a code");
+  }
+
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      console.error("[auth] code exchange failed", {
+        name: error.name,
+        status: error.status,
+        code: error.code,
+        message: error.message,
+      });
+    }
 
     if (!error) {
       const {
