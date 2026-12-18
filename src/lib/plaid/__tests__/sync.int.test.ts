@@ -49,12 +49,13 @@ async function link(institutionId = "ins_109508") {
 }
 
 async function rows(itemId: string) {
+  const { data: accounts } = await db.from("accounts").select("id").eq("item_id", itemId);
   const { data } = await db
     .from("transactions")
-    .select("plaid_transaction_id, amount, pending, note, category_override, accounts!inner(item_id)")
-    .eq("accounts.item_id", itemId)
+    .select("plaid_transaction_id, amount, pending, note, category_override")
+    .in("account_id", (accounts ?? []).map((a) => a.id))
     .order("plaid_transaction_id");
-  return (data ?? []).map(({ accounts: _a, ...rest }) => rest);
+  return data ?? [];
 }
 
 function backfill(plaid: FakePlaid) {
