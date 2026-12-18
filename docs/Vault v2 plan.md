@@ -1060,6 +1060,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - [x] Slots 5–7: held for Robinhood, Capital One and Citi, linked only if I open accounts there. Discover cards belong on the Capital One Item.
 - [x] I pay every card in full, so safe to spend subtracts each card’s full current balance.
 - [x] Income is irregular (parents + odd sources), so safe to spend has no payday. It shows runway at my usual pace, with an optional next income date.
+- [ ] Preview deployments and Supabase (found while deploying M0, decide before M1): there is one Supabase project, so a Preview deploy with Plaid Sandbox keys would write Sandbox Items into the same `plaid_items` table the slot guard counts, and mix fake data with real. For now Preview has no `ALLOWED_USER_ID` (it fails closed) and gets no Plaid keys. Options: keep Preview locked and develop against local Supabase (free, recommended), or a second free Supabase project for Preview (uses the free tier's second slot).
 - [ ] Does Fidelity work on Trial? It can’t be requested there; find out by trying it last in M2 (no slot is spent if Link refuses it).
 - [x] Does Mona Sans have `tnum`? Yes, with a small width drift; Martian Grotesk has none, so Mona Sans stays (Typography).
 
