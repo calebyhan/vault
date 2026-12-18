@@ -19,7 +19,8 @@
     "check:fixtures": "node scripts/check-fixtures.mjs",
     "test:int": "vitest run --config vitest.integration.config.ts",
     "check:bundle": "node scripts/check-client-bundle.mjs",
-    "record:sandbox": "tsx --env-file-if-exists=.env.local scripts/record-sandbox.ts"
+    "record:sandbox": "tsx --env-file-if-exists=.env.local scripts/record-sandbox.ts",
+    "record:webhook": "tsx --env-file-if-exists=.env.local scripts/record-webhook.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

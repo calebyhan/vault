@@ -11,6 +11,7 @@ const WebhookBody = z.object({
   error: z.object({ error_code: z.string() }).nullish(),
   initial_update_complete: z.boolean().optional(),
   historical_update_complete: z.boolean().optional(),
+  consent_expiration_time: z.string().nullish(),
 });
 
 export type ItemPatch = Partial<{
@@ -19,6 +20,7 @@ export type ItemPatch = Partial<{
   initial_update_complete: true;
   historical_update_complete: true;
   new_accounts_available: true;
+  consent_expires_at: string;
 }>;
 
 export type WebhookPlan = {
@@ -65,7 +67,11 @@ export function planWebhook(raw: unknown): WebhookPlan | null {
       case "NEW_ACCOUNTS_AVAILABLE":
         return { plaidItemId, patch: { new_accounts_available: true } };
       default:
-        if (ITEM_REPAIR_CODES.has(body.webhook_code)) return { plaidItemId, repair: body.webhook_code };
+        if (ITEM_REPAIR_CODES.has(body.webhook_code)) {
+          // PENDING_EXPIRATION carries consent_expiration_time; store it in plaid_items.consent_expires_at.
+          const consent = body.consent_expiration_time;
+          return consent ? { plaidItemId, repair: body.webhook_code, patch: { consent_expires_at: consent } } : { plaidItemId, repair: body.webhook_code };
+        }
     }
   }
 

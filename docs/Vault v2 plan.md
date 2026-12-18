@@ -152,7 +152,7 @@ Vercel Hobby functions stop after 300 s. ~~Each page is a checkpoint: if time ru
 | `ITEM: ERROR` (e.g. `ITEM_LOGIN_REQUIRED`), `ITEM: PENDING_DISCONNECT` | Mark the item as needing repair and send a push |
 | `ITEM: NEW_ACCOUNTS_AVAILABLE` | Show “New account found” on the accounts tab; tapping it opens update mode with account selection (no new slot) |
 
-*Built in M1:* `ITEM: PENDING_EXPIRATION`, `USER_PERMISSION_REVOKED` and `USER_ACCOUNT_REVOKED` are treated like `PENDING_DISCONNECT` (needs repair, connection alert); `ITEM: LOGIN_REPAIRED` clears the repair state and syncs; an `ITEM: ERROR` whose code update mode can’t fix (e.g. `INTERNAL_SERVER_ERROR`) only records `error_code`. Webhooks for unknown or revoked Items get a 200 and are ignored. The connection alert is delivered at once, even in quiet hours; other alerts raised during quiet hours keep `pushed_at` null until the notifications cron delivers them after quiet hours end (M3).
+*Built in M1:* `ITEM: PENDING_EXPIRATION`, `USER_PERMISSION_REVOKED` and `USER_ACCOUNT_REVOKED` are treated like `PENDING_DISCONNECT` (needs repair, connection alert), and `PENDING_EXPIRATION`'s `consent_expiration_time` is saved to `consent_expires_at`; `ITEM: LOGIN_REPAIRED` clears the repair state and syncs; an `ITEM: ERROR` whose code update mode can’t fix (e.g. `INTERNAL_SERVER_ERROR`) only records `error_code`. Webhooks for unknown or revoked Items get a 200 and are ignored. The connection alert is delivered at once, even in quiet hours; other alerts raised during quiet hours keep `pushed_at` null until the notifications cron delivers them after quiet hours end (M3).
 
 **Repairing a connection.** When an item needs repair, the accounts tab shows a “Reconnect” button. It opens Link in update mode: `/link/token/create` with the existing `access_token` and no `products`. This never creates a new Item, so it never uses a slot.
 
@@ -172,6 +172,13 @@ Vercel Hobby functions stop after 300 s. ~~Each page is a checkpoint: if time ru
   - `/transactions/sync` has a per-Item rate limit, `TRANSACTIONS_SYNC_LIMIT`; paging at `count=10` while polling tripped it. vault pages at 500, so a real sync is a handful of calls.
   - Sandbox now and then returns `INTERNAL_SERVER_ERROR`. The script retries that error and the rate limit twice and names the failing call.
   - Recordings live in `src/test/fixtures/plaid/sandbox/`. `sandbox-replay.int.test.ts` replays them through `syncItem` into local Supabase, one cron run per recorded poll.
+- **Webhooks observed live (Dec 18, `npm run record:webhook` through an ngrok tunnel).**
+  - Before an Item's first `/transactions/sync` call, Plaid sends the legacy `TRANSACTIONS: INITIAL_UPDATE` / `HISTORICAL_UPDATE`. After it, Plaid sends `SYNC_UPDATES_AVAILABLE` (both kinds arrived in the same run). vault treats all three as sync triggers, and the exchange route syncs at once.
+  - `/sandbox/item/reset_login` fires `ITEM: ERROR` with `ITEM_LOGIN_REQUIRED`.
+  - `fire_webhook` `NEW_ACCOUNTS_AVAILABLE` is refused with `SANDBOX_ACCOUNT_SELECT_V2_NOT_ENABLED` unless Account Select v2 is on for the Link customization. It stays covered by synthetic tests only.
+  - `PENDING_EXPIRATION` carries `consent_expiration_time`, which is now stored in `plaid_items.consent_expires_at`.
+  - Every captured webhook (6) passed vault's verifier against the key Plaid served for its `kid`. JWT payloads hold only `iat` and `request_body_sha256`, and the headers carry `alg: ES256` and `kid`.
+  - The bodies, JWTs and that public key are in `src/test/fixtures/plaid/webhooks/`. `webhook-recorded.test.ts` checks them offline, including a one-character tamper, a replay six minutes later, an expired key and a wrong key.
 - OAuth on the web works without a `redirect_uri` (Link opens the bank in a pop-up, or a new tab on mobile web); webviews need one, and Plaid says nothing about installed PWAs. **So M2 links real banks from a desktop browser**, not the installed app.
 
 ## Supabase schema
