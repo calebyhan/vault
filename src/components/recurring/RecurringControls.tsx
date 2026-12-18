@@ -94,14 +94,13 @@ export function AliasEditor({ merchantKey, alias, fallback }: { merchantKey: str
   return (
     <form
       className="flex flex-wrap items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
+      action={() =>
         startTransition(async () => {
           const ok = (await setAlias(merchantKey, value)).ok;
           setFailed(!ok);
           if (ok) setEditing(false);
-        });
-      }}
+        })
+      }
     >
       <label className="sr-only" htmlFor={`alias-${merchantKey}`}>
         Name for {fallback}
