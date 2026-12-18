@@ -18,7 +18,8 @@
     "test:e2e": "playwright test",
     "check:fixtures": "node scripts/check-fixtures.mjs",
     "test:int": "vitest run --config vitest.integration.config.ts",
-    "check:bundle": "node scripts/check-client-bundle.mjs"
+    "check:bundle": "node scripts/check-client-bundle.mjs",
+    "record:sandbox": "tsx --env-file-if-exists=.env.local scripts/record-sandbox.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -46,6 +47,7 @@
     "fast-check": "^5.0.1",
     "postcss": "^8.5.35",
     "tailwindcss": "^3.4.19",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
   }
