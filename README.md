@@ -26,6 +26,10 @@ npm run dev
 
 Put local values in `.env.local` (git-ignored). `supabase status -o env` prints the local Supabase URL and keys.
 
+If `supabase start` fails after `supabase link`, the link step pinned the hosted project's service versions under `supabase/.temp/` (`*-version` files); move those aside and start again.
+
+`npm run record:sandbox` reads `PLAID_CLIENT_ID` and `PLAID_SANDBOX_SECRET` from `.env.local`. It is pinned to Plaid Sandbox and never reads `PLAID_SECRET`.
+
 ### Environment variables
 
 | Added in | Variable | Notes |
@@ -56,6 +60,11 @@ Put local values in `.env.local` (git-ignored). `supabase status -o env` prints 
 | --- | --- | --- |
 | Unit (Vitest) | `npm test`, `npm run test:coverage` | every push (`ci.yml`) |
 | Database (pgTAP on local Supabase) | `supabase test db` | every push (`ci.yml`) |
+| Sync engine against local Supabase | `npm run test:int` (after exporting `supabase status -o env`, below) | every push (`ci.yml`) |
+| Client bundle check | `npm run build && npm run check:bundle` | every push (`ci.yml`) |
+| Live Plaid Sandbox | `npm run record:sandbox` (`-- --write` saves fixtures) | nightly (`sandbox-live.yml`), never required |
+| Live Link flow (Gate A) | `npm run build` with the E2E env (see above), then `npm run e2e:live`: real Plaid Link in Chromium, link → duplicate refused → `reset_login` → Reconnect in update mode | by hand; needs the Sandbox keys in `.env.local` |
+| Real Plaid webhooks | `ngrok http 8787`, then `WEBHOOK_TUNNEL_URL=https://… npm run record:webhook` (saves fixtures when all verify) | by hand, when the webhook format may have changed |
 | Fixture leak check | `npm run check:fixtures` | every push (`ci.yml`) |
 | End-to-end + axe (Playwright) | see below | pull requests to `main` (`e2e.yml`) |
 

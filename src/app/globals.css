@@ -255,3 +255,19 @@ select:focus-visible,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Sheets slide up from the bottom (Motion: "motion that answers an action"). */
+dialog.sheet[open] {
+  animation: sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}

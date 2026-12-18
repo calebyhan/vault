@@ -1,0 +1,32 @@
+{
+  "sync_updates_available": {
+    "rawBody": "{\n  \"environment\": \"sandbox\",\n  \"historical_update_complete\": false,\n  \"initial_update_complete\": true,\n  \"item_id\": \"vZNgGr37PkHKKdxw5rQ9Szz5bBn5PDio7115Q\",\n  \"webhook_code\": \"SYNC_UPDATES_AVAILABLE\",\n  \"webhook_message_id\": \"whmsg_2DZcBACWLCUzVf\",\n  \"webhook_type\": \"TRANSACTIONS\"\n}",
+    "jwt": "eyJhbGciOiJFUzI1NiIsImtpZCI6IjZjNTUxNmUxLTkyZGMtNDc5ZS1hOGZmLTVhNTE5OTJlMDAwMSIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3OTc2MTg0NjEsInJlcXVlc3RfYm9keV9zaGEyNTYiOiJmYjM4ZDQ5MzY1OWEzMWFhZDE2YWMwNjIzYWZmM2U2ZmE5NDI4Mjg2ZjU0NmQ1ZmZjN2YwMjk0MmRmYzFlZjcyIn0.kKc4RqZfq4hGKdiRCAPHfE3zhA9eOvUj8tbo0EWXKXqe1TKiim--fFlXZ97Z3TT5kShJuYdzTHiJt_amQSpNBw",
+    "receivedAt": 1797618461319
+  },
+  "initial_update": {
+    "rawBody": "{\n  \"environment\": \"sandbox\",\n  \"error\": null,\n  \"item_id\": \"vZNgGr37PkHKKdxw5rQ9Szz5bBn5PDio7115Q\",\n  \"new_transactions\": 316,\n  \"webhook_code\": \"INITIAL_UPDATE\",\n  \"webhook_message_id\": \"whmsg_cB2bgxdTtEnTZw\",\n  \"webhook_type\": \"TRANSACTIONS\"\n}",
+    "jwt": "eyJhbGciOiJFUzI1NiIsImtpZCI6IjZjNTUxNmUxLTkyZGMtNDc5ZS1hOGZmLTVhNTE5OTJlMDAwMSIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3OTc2MTg0NjEsInJlcXVlc3RfYm9keV9zaGEyNTYiOiJhOThmZWQzZDA5ZGEzNDQ1ZDAyYTc3NzI0NDc4OWMwYWJjNDYwYjY1NDg5MWI2YzllYjMzOWM3ODBlNmFiZDgzIn0.SNROLraqWrGToGE-jLIePJ-1KB--n6IlsgYlCdbnf_Cbv7A_ltKRjpvUptMtaJfQkzeDnddeBHFmdiTRcJ0f8g",
+    "receivedAt": 1797618461325
+  },
+  "login_repaired": {
+    "rawBody": "{\n  \"environment\": \"sandbox\",\n  \"item_id\": \"vZNgGr37PkHKKdxw5rQ9Szz5bBn5PDio7115Q\",\n  \"webhook_code\": \"LOGIN_REPAIRED\",\n  \"webhook_message_id\": \"whmsg_6cqWU2mSLnc9UT\",\n  \"webhook_type\": \"ITEM\"\n}",
+    "jwt": "eyJhbGciOiJFUzI1NiIsImtpZCI6IjZjNTUxNmUxLTkyZGMtNDc5ZS1hOGZmLTVhNTE5OTJlMDAwMSIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3OTc2MTg0NjEsInJlcXVlc3RfYm9keV9zaGEyNTYiOiIyOGRiNDk0NWM4ZWI0YzM1ZWIxOTlkYjg4MzMwODdmNDE3MjBiZTY5OTZjYmMxODE0YzBkMWUzOGQ3ZDkzNGMzIn0.AyvcZcc30nsG58MClPqlYWtmC_fNBODQ9VSLbQ4WyqXTztTDawP0VaGzl3W7jCf09hcyQYfjEXe1ficYlho__w",
+    "receivedAt": 1797618461964
+  },
+  "pending_expiration": {
+    "rawBody": "{\n  \"consent_expiration_time\": \"2026-12-25T18:27:42Z\",\n  \"environment\": \"sandbox\",\n  \"error\": null,\n  \"item_id\": \"vZNgGr37PkHKKdxw5rQ9Szz5bBn5PDio7115Q\",\n  \"webhook_code\": \"PENDING_EXPIRATION\",\n  \"webhook_message_id\": \"whmsg_1UEXWrskUFxTzt\",\n  \"webhook_type\": \"ITEM\"\n}",
+    "jwt": "eyJhbGciOiJFUzI1NiIsImtpZCI6IjZjNTUxNmUxLTkyZGMtNDc5ZS1hOGZmLTVhNTE5OTJlMDAwMSIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3OTc2MTg0NjIsInJlcXVlc3RfYm9keV9zaGEyNTYiOiI3Mjc2NDI5OWZiODgxZTQwOTE4NjZlNTliZGUxNDhmNDMxN2UzODY5ZWRiOTU3MzAxNWUzNmE0MmMyOTA1MGYyIn0.Ph81-b6Yag4l3-SN5abPi10ilVfYUEEeUi043OKQoJmOIJCCrrysGEm_aenChVnG-iOX-RYvoD0PGQYLeygOoQ",
+    "receivedAt": 1797618462633
+  },
+  "user_permission_revoked": {
+    "rawBody": "{\n  \"environment\": \"sandbox\",\n  \"error\": {\n    \"display_message\": null,\n    \"error_code\": \"USER_PERMISSION_REVOKED\",\n    \"error_message\": \"the holder of this account has revoked their permission for your application to access it\",\n    \"error_type\": \"ITEM_ERROR\",\n    \"status\": 400\n  },\n  \"item_id\": \"vZNgGr37PkHKKdxw5rQ9Szz5bBn5PDio7115Q\",\n  \"webhook_code\": \"USER_PERMISSION_REVOKED\",\n  \"webhook_message_id\": \"whmsg_6TuLWa4KGsbYCd\",\n  \"webhook_type\": \"ITEM\"\n}",
+    "jwt": "eyJhbGciOiJFUzI1NiIsImtpZCI6IjZjNTUxNmUxLTkyZGMtNDc5ZS1hOGZmLTVhNTE5OTJlMDAwMSIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3OTc2MTg0NjMsInJlcXVlc3RfYm9keV9zaGEyNTYiOiI3ZmNiYjE3YTUzOTBhZjJkYTM3OWJhOWE0MDVhYjYyZmJiMGZhYTQzMGMzY2VhZGNhZGJlZTg1YmRmN2VjNDcxIn0.bwdUjrq5qhVpaI2TS0QSCmFHgZY1NS120fcCqMD1V0o-Dyr3btu2lUuXHz7h643IQFYePs90lOT81VIMIl6Opg",
+    "receivedAt": 1797618463241
+  },
+  "error_item_login_required": {
+    "rawBody": "{\n  \"environment\": \"sandbox\",\n  \"error\": {\n    \"display_message\": null,\n    \"error_code\": \"ITEM_LOGIN_REQUIRED\",\n    \"error_message\": \"the login details of this item have changed (credentials, MFA, or required user action) and a user login is required to update this information. use Link's update mode to restore the item to a good state\",\n    \"error_type\": \"ITEM_ERROR\",\n    \"status\": 400\n  },\n  \"item_id\": \"vZNgGr37PkHKKdxw5rQ9Szz5bBn5PDio7115Q\",\n  \"webhook_code\": \"ERROR\",\n  \"webhook_message_id\": \"whmsg_123CrHmE5Gew5h\",\n  \"webhook_type\": \"ITEM\"\n}",
+    "jwt": "eyJhbGciOiJFUzI1NiIsImtpZCI6IjZjNTUxNmUxLTkyZGMtNDc5ZS1hOGZmLTVhNTE5OTJlMDAwMSIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3OTc2MTg0NjQsInJlcXVlc3RfYm9keV9zaGEyNTYiOiJlNWYxYTYzZGQxNjY1NmE2ZjY2MWJjZTI5MDcyNzFhODRhYWE5ZTRlYmZiYjA0MzE3M2YyYWM1YjVmYTVjYzQzIn0.6vE0N1moSvqE8TE8BMw29ttE2qff1LNFNb7FGYJMiu7S34kND7Dnit01S2CSrROpp95L96jpqqKHChh2ysYglg",
+    "receivedAt": 1797618464834
+  }
+}

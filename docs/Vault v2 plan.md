@@ -78,7 +78,7 @@ Plaid Link runs inside the PWA but hands its `public_token` to the Plaid routes,
 | --- | --- | --- |
 | App | Next.js App Router, React, Server Actions | Same |
 | Database / Auth | Supabase Postgres, Auth, RLS | Same |
-| Bank data | `plaid` Node SDK in a `src/lib/plaid` wrapper | `src/lib/strava` wrapper |
+| Bank data | `plaid` Node SDK (v52: the new typed `PlaidClient`, not the legacy `PlaidApi`) in a `src/lib/plaid` wrapper | `src/lib/strava` wrapper |
 | Freshness | Plaid webhooks + “Sync now” button | Strava webhooks + Refresh Strava |
 | Scheduled jobs | `/api/cron/*` routes called by cron-job.org with `CRON_SECRET` | `/api/notifications/cron` |
 | Notifications | Web Push (VAPID), `push_subscriptions` | Same |
@@ -121,7 +121,7 @@ One sync engine, `syncItem(itemId)`, does all the data work. Webhooks, the cron 
 **Linking a bank (once per institution)**
 
 1. The settings page lists linked institutions and the slot meter, and asks for confirmation (“This uses slot 5 of 10”) before opening Link. The institution isn’t known until Link finishes, so this confirmation is the real guard against linking the same bank twice.
-2. The server counts **every** `plaid_items` row, revoked ones included, and refuses if 8 or more exist (2 held in reserve). Otherwise it calls `/link/token/create` with the products from the slot plan, the webhook URL, and `transactions.days_requested: 730`. This value is fixed when the Item is created.
+2. The server counts **every** `plaid_items` row, revoked ones included, and refuses if 8 or more exist (2 held in reserve). Otherwise it calls `/link/token/create` with the products from the slot plan, the webhook URL, and `transactions.days_requested: 730`. This value is fixed when the Item is created. *Built in M1:* the institution isn’t known before Link runs, so the confirmation sheet also asks what is being linked. “A bank or credit card” requests `transactions` with `liabilities` in `required_if_supported_products`; “A brokerage or retirement account” requests `investments` only (Fidelity’s row in the slot plan).
 3. Plaid Link runs in the PWA. On success, the client sends `public_token` and `metadata.institution.institution_id` to `/api/plaid/exchange`.
 4. The server checks for an existing Item at that institution **before exchanging**. If one exists, it refuses and points to Reconnect. Following Plaid’s guidance, a duplicate `public_token` is never exchanged, so it never becomes a counted Item.
 5. The server exchanges for `access_token` + `item_id`, then **immediately** inserts the `plaid_items` row with the encrypted token, before any other Plaid call. After the exchange the Item is real and its slot is used, so losing the token here would leave an orphan that can’t be recovered. If the insert fails, retry it; never re-run Link. Then insert `accounts` from `/accounts/get`. Slots used = row count. There is no separate counter.
@@ -133,11 +133,13 @@ One sync engine, `syncItem(itemId)`, does all the data work. Webhooks, the cron 
 2. Load the item’s `transactions_cursor` (null on first run).
 3. Loop `/transactions/sync` until `has_more` is false, **collecting** `added`, `modified` and `removed` in memory. If Plaid returns `TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION`, throw the batch away and restart from the cursor of step 2, as Plaid’s docs require.
 4. **Apply everything in one Postgres function** called through `rpc('apply_transactions_sync', …)`. supabase-js can’t run multi-statement transactions, so the function inserts `added`, updates `modified`, deletes `removed` and saves `next_cursor` in one transaction. A crash never skips or replays a page.
-5. Refresh cached balances with `/accounts/get` (not `/accounts/balance/get`, which hits the bank and is rate-limited).
+5. Refresh cached balances with `/accounts/get` (not `/accounts/balance/get`, which hits the bank and is rate-limited). *Built in M1:* this runs **before** step 4, so a brand-new account exists before its transactions are applied; `apply_transactions_sync` aborts the whole batch if a row names an account the Item doesn’t have.
 6. If the item has those products, refresh `/investments/holdings/get`, `/liabilities/get` and `/transactions/recurring/get`.
 7. Write `last_synced_at`, or `error_code` on failure. Release the lease. If `sync_requested` was set while running, clear it and run once more.
 
-Vercel Hobby functions stop after 300 s. Each page is a checkpoint: if time runs short (over about 240 s), `syncItem` applies what it has collected, saves that cursor and stops. The next trigger continues from there, and the cursor and its rows are still saved together. One thing to confirm in Sandbox: Plaid’s sample code only saves the cursor once `has_more` is false. If resuming from a cursor saved mid-pagination turns out not to be valid, drop this checkpoint. At 500 rows a page, the backfill fits in a single 300 s run anyway.
+Vercel Hobby functions stop after 300 s. ~~Each page is a checkpoint: if time runs short (over about 240 s), `syncItem` applies what it has collected, saves that cursor and stops.~~ **Changed in M1 (Dec 18, 2026): no mid-pagination checkpoint.** Plaid’s docs (checked Dec 18) never say a cursor from a `has_more: true` page may be saved and resumed later; they say to retrieve all available updates before persisting, and to restart the whole loop from the first page’s cursor on `TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION`. So `syncItem` collects every page in memory and applies once, when `has_more` is false. If the 240 s budget runs out first, it applies nothing and the next trigger starts again from the saved cursor. At 500 rows a page that only matters past roughly 100,000 transactions. `record-sandbox.ts` also tests a mid-pagination resume in Sandbox and records the result in `src/test/fixtures/plaid/sandbox/findings.json`; even if it works, the docs-backed behavior stays. **Result (live Sandbox, Dec 18): it works.** On a settled Item, a cursor from a `has_more: true` page, resumed 30 s later from a new client, returned exactly the same 392 transactions as a straight pull. If the data changed in between, Plaid answered `TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION` instead of returning a wrong set. That's undocumented behavior, so the design above stays as it is.
+
+**`apply_transactions_sync` details (M1).** It only applies if the stored cursor still equals the cursor the run started from, so a batch can never be applied twice (for example after a lease expired mid-run); a mismatch returns `applied: false` and the run reports `stale`. Within a batch the last occurrence of a transaction id wins. My edit columns (category, note, overrides) are never touched by an update from Plaid.
 
 **Webhooks handled**
 
@@ -150,11 +152,38 @@ Vercel Hobby functions stop after 300 s. Each page is a checkpoint: if time runs
 | `ITEM: ERROR` (e.g. `ITEM_LOGIN_REQUIRED`), `ITEM: PENDING_DISCONNECT` | Mark the item as needing repair and send a push |
 | `ITEM: NEW_ACCOUNTS_AVAILABLE` | Show “New account found” on the accounts tab; tapping it opens update mode with account selection (no new slot) |
 
+*Built in M1:* `ITEM: PENDING_EXPIRATION`, `USER_PERMISSION_REVOKED` and `USER_ACCOUNT_REVOKED` are treated like `PENDING_DISCONNECT` (needs repair, connection alert), and `PENDING_EXPIRATION`'s `consent_expiration_time` is saved to `consent_expires_at`; `ITEM: LOGIN_REPAIRED` clears the repair state and syncs; an `ITEM: ERROR` whose code update mode can’t fix (e.g. `INTERNAL_SERVER_ERROR`) only records `error_code`. Webhooks for unknown or revoked Items get a 200 and are ignored. The connection alert is delivered at once, even in quiet hours; other alerts raised during quiet hours keep `pushed_at` null until the notifications cron delivers them after quiet hours end (M3).
+
 **Repairing a connection.** When an item needs repair, the accounts tab shows a “Reconnect” button. It opens Link in update mode: `/link/token/create` with the existing `access_token` and no `products`. This never creates a new Item, so it never uses a slot.
 
 **Pending to posted.** A pending charge arrives with its own `transaction_id`. When it settles, `/transactions/sync` removes the pending row and adds a posted row whose `pending_transaction_id` points to it. On insert, copy any user edits (category override, note, split) from the removed pending row to the posted one, so edits survive settlement. Both arrive in the same batch, so `apply_transactions_sync` must insert `added` (copying edits by `pending_transaction_id`) **before** it deletes `removed`.
 
 **Development.** All development and tests run against Sandbox. Production keys exist only in the Vercel production environment.
+
+**Sandbox facts (checked against Plaid’s docs Dec 18, 2026).**
+- `/sandbox/item/fire_webhook` codes: `DEFAULT_UPDATE`, `HISTORICAL_UPDATE`, `NEW_ACCOUNTS_AVAILABLE`, `SMS_MICRODEPOSITS_VERIFICATION`, `USER_PERMISSION_REVOKED`, `USER_ACCOUNT_REVOKED`, `PENDING_DISCONNECT`, `CONSENT_UPDATED`, `PENDING_EXPIRATION`, `RECURRING_TRANSACTIONS_UPDATE`, `LOGIN_REPAIRED`, `SYNC_UPDATES_AVAILABLE`, `PRODUCT_READY`, `ERROR`. Types include `TRANSACTIONS`, `ITEM`, `HOLDINGS`, `INVESTMENTS_TRANSACTIONS`, `LIABILITIES`. `SYNC_UPDATES_AVAILABLE` and `RECURRING_TRANSACTIONS_UPDATE` need the Transactions product; `ERROR` and `PRODUCT_READY` here are Assets webhooks.
+- `/sandbox/transactions/create` adds up to 10 transactions per call to **any** Sandbox Item with Transactions (not only the dynamic user), dated today or up to 730 days back; they appear in the next `/transactions/sync` without a refresh.
+- `user_transactions_dynamic` (any non-blank password, via `/sandbox/public_token/create` `override_username`) starts with about 50 transactions per account, pending and posted, with recurring charges on checking and credit. `/transactions/refresh` adds new pending charges, posts pending ones and fires the transaction webhooks.
+- `/sandbox/public_token/create` accepts `options.webhook` and `options.transactions.days_requested` (max 730).
+- **Observed live (Dec 18, `npm run record:sandbox`, 11/11 checks).**
+  - The first pull comes in stages. Polls from an empty cursor first return nothing with `next_cursor: ""` (status `NOT_READY`, then `INITIAL_UPDATE_COMPLETE` and even `HISTORICAL_UPDATE_COMPLETE` with zero rows), and only later the data. `syncItem` applies nothing and leaves the cursor unset for those polls (replay test).
+  - `TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION` really happens while the historical pull lands (once or twice per run), so the restart rule isn't theoretical.
+  - Not every `/transactions/refresh` changes anything. When one does, posted rows arrive with `pending_transaction_id` and the pending rows come in `removed` in the same batch (15–16 per run).
+  - `/transactions/sync` has a per-Item rate limit, `TRANSACTIONS_SYNC_LIMIT`; paging at `count=10` while polling tripped it. vault pages at 500, so a real sync is a handful of calls.
+  - Sandbox now and then returns `INTERNAL_SERVER_ERROR`. The script retries that error and the rate limit twice and names the failing call.
+  - Recordings live in `src/test/fixtures/plaid/sandbox/`. `sandbox-replay.int.test.ts` replays them through `syncItem` into local Supabase, one cron run per recorded poll.
+- **Webhooks observed live (Dec 18, `npm run record:webhook` through an ngrok tunnel).**
+  - Before an Item's first `/transactions/sync` call, Plaid sends the legacy `TRANSACTIONS: INITIAL_UPDATE` / `HISTORICAL_UPDATE`. After it, Plaid sends `SYNC_UPDATES_AVAILABLE` (both kinds arrived in the same run). vault treats all three as sync triggers, and the exchange route syncs at once.
+  - `/sandbox/item/reset_login` fires `ITEM: ERROR` with `ITEM_LOGIN_REQUIRED`.
+  - `fire_webhook` `NEW_ACCOUNTS_AVAILABLE` is refused with `SANDBOX_ACCOUNT_SELECT_V2_NOT_ENABLED` unless Account Select v2 is on for the Link customization. It stays covered by synthetic tests only.
+  - `PENDING_EXPIRATION` carries `consent_expiration_time`, which is now stored in `plaid_items.consent_expires_at`.
+  - Every captured webhook (6) passed vault's verifier against the key Plaid served for its `kid`. JWT payloads hold only `iat` and `request_body_sha256`, and the headers carry `alg: ES256` and `kid`.
+  - The bodies, JWTs and that public key are in `src/test/fixtures/plaid/webhooks/`. `webhook-recorded.test.ts` checks them offline, including a one-character tamper, a replay six minutes later, an expired key and a wrong key.
+- **Plaid Link observed live (Dec 18, `npm run e2e:live`).**
+  - New link goes: phone number (vault skips it with "Continue without phone number") → institution search → credentials → "Your accounts" (every account preselected and locked) → **"Vault is building something new. You're helping them test by sharing your account data." → Share data**. That last screen is the Trial plan's disclosure, and it will show in M2 with real banks too.
+  - Update mode asks only for the password, with the username prefilled.
+  - Linking an already-linked institution completes in Link, then vault refuses it before exchanging the public token.
+- OAuth on the web works without a `redirect_uri` (Link opens the bank in a pop-up, or a new tab on mobile web); webviews need one, and Plaid says nothing about installed PWAs. **So M2 links real banks from a desktop browser**, not the installed app.
 
 ## Supabase schema
 
@@ -329,6 +358,14 @@ create table settings (
 ```
 
 `securities` is shared reference data with no `user_id`. Its policy allows reads by `authenticated` and writes only by the service role.
+
+**Built in M1 (`002_core_schema.sql`, `003_sync_functions.sql`), with these additions to the sketch above:**
+- `plaid_items.new_accounts_available` (drives the “Add account” banner) and a `status` check constraint.
+- `transactions.merchant_key`, normalized in TypeScript at sync time (`lib/finance/merchant-key.ts`) and indexed, so rules, AI guesses and aliases join on it.
+- `recurring_streams.pfc_primary`, so safe to spend can leave out `TRANSFER_*` and `LOAN_PAYMENTS` streams.
+- `v_transactions` also returns `category_source` (`override`, `rule`, `ai`, `bank`) for the “From bank data / Your rule / …” label, and is `security_invoker` so RLS applies.
+- Grants are per column where the user edits: `plaid_items` exposes only non-secret columns to `authenticated` (never `access_token_enc`, the cursor or the lease); accounts allow updating only `display_name`, `hidden` and `is_spending_cash`; transactions only `category_override`, `note`, `income_override` and `spending_override`. `merchant_rules`, `counterparty_aliases` and `settings` are writable by their owner; everything else is read-only to the user.
+- The access token is encrypted with AES-256-GCM using the Plaid `item_id` as authenticated data, so a ciphertext only decrypts on the row it was made for.
 
 **Grants (found in M0):** the local Supabase stack grants every new `public` table to `anon` by default. RLS alone hides the rows, but every vault migration also runs `revoke all … from anon` and grants `authenticated` and `service_role` explicitly. A pgTAP test asserts `anon` gets a permission error, and it fails if the `revoke` is removed.
 
@@ -940,7 +977,7 @@ Sandbox data is fake, so committing it is safe. Tests run `syncItem` against a m
 
 **Webhook fixture.** Capture one real Sandbox webhook (headers and body) once through ngrok and commit it. The test verifies it with an injected clock, so the real ES256 signature path is tested in CI without Plaid being reachable.
 
-**Live Sandbox (nightly + manual).** A scheduled GitHub Actions job (`workflow_dispatch` + nightly cron) runs the same flows against Plaid Sandbox for real, using **Sandbox-only** keys stored as Actions secrets. It catches a Plaid API change before it reaches Production. It’s never a required check on pull requests, because tests that depend on an outside service stay out of the critical path. During M1, check the exact Sandbox endpoints against Plaid’s docs (`/sandbox/item/fire_webhook` types, and creating transactions for the dynamic user).
+**Live Sandbox (nightly + manual).** A scheduled GitHub Actions job (`workflow_dispatch` + nightly cron) runs the same flows against Plaid Sandbox for real, using **Sandbox-only** keys stored as Actions secrets. It catches a Plaid API change before it reaches Production. It’s never a required check on pull requests, because tests that depend on an outside service stay out of the critical path. Sandbox endpoints were checked against Plaid’s docs on Dec 18, 2026 (see “Sandbox facts” under Plaid integration).
 
 ### Layer 4: end-to-end and accessibility (Playwright, on pull requests to `main`)
 
@@ -1002,17 +1039,17 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - Use Sandbox’s `user_transactions_dynamic` to test pending → posted and recurring streams, and `/sandbox/item/reset_login` to test repair.
 - Testing layers 2 and 3 land here: pgTAP for `apply_transactions_sync`, the lease and RLS; `record-sandbox.ts` plus the replay tests; the captured webhook fixture; the nightly live-Sandbox workflow. Gate A’s checklist should be almost entirely green CI.
 
-**Gate A: Sandbox gate** (all must pass before any Production key exists)
+**Gate A: Sandbox gate** (all must pass before any Production key exists). **Confirmed Dec 18, 2026**, with evidence from CI, the recorded Sandbox replays and `npm run e2e:live`.
 
-- [ ] A fresh link backfills, and `historical_update_complete` flips to true from the webhook
-- [ ] Running `syncItem` twice in a row changes no rows
-- [ ] Mutation-during-pagination restarts from the original cursor (unit test with a mocked client)
-- [ ] Three simultaneous triggers result in one apply and one follow-up run, never a double apply
-- [ ] A pending charge with an override and a note keeps both after it posts
-- [ ] `reset_login` → `needs_repair` → push → Reconnect in update mode fixes it, and the item count is unchanged
-- [ ] Linking an institution that’s already linked is refused. The slot guard refuses at 8.
-- [ ] A webhook with a bad or stale `Plaid-Verification` JWT is rejected before any database access
-- [ ] Access tokens are encrypted in the database, never in the client bundle (a client import fails the build), and never in logs
+- [x] A fresh link backfills, and `historical_update_complete` flips to true from the webhook
+- [x] Running `syncItem` twice in a row changes no rows
+- [x] Mutation-during-pagination restarts from the original cursor (unit test with a mocked client)
+- [x] Three simultaneous triggers result in one apply and one follow-up run, never a double apply
+- [x] A pending charge with an override and a note keeps both after it posts
+- [x] `reset_login` → `needs_repair` → push → Reconnect in update mode fixes it, and the item count is unchanged
+- [x] Linking an institution that’s already linked is refused. The slot guard refuses at 8.
+- [x] A webhook with a bad or stale `Plaid-Verification` JWT is rejected before any database access
+- [x] Access tokens are encrypted in the database, never in the client bundle (a client import fails the build), and never in logs
 
 **M2: Production linking**
 

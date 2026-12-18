@@ -1,0 +1,226 @@
+{
+  "inflow_streams": [
+    {
+      "account_id": "NJz1jrbMjPhBeNLzanRKUMR3BeavVacrwgPWm",
+      "average_amount": {
+        "amount": -810
+      },
+      "category": [
+        "Transfer",
+        "Payroll"
+      ],
+      "category_id": "21009000",
+      "description": "Sweetgreen inc payroll ppd id",
+      "first_date": "2026-06-18",
+      "frequency": "WEEKLY",
+      "is_active": true,
+      "is_user_modified": false,
+      "last_amount": {
+        "amount": -810
+      },
+      "last_date": "2026-12-17",
+      "last_user_modified_datetime": "0001-01-01T00:00:00Z",
+      "merchant_name": "Sweetgreen",
+      "personal_finance_category": {
+        "confidence_level": "UNKNOWN",
+        "detailed": "INCOME_SALARY",
+        "primary": "INCOME",
+        "version": "v2"
+      },
+      "predicted_next_date": "2026-12-24",
+      "status": "MATURE",
+      "stream_id": "5keEM9GJM5UVwaMAlJ9QCKLXdZDLPGIZAeEoJ",
+      "transaction_ids": [
+        "DJbazdj4zBhdD8vbxXAnFWAeLzrVPei35mMol",
+        "5keEM9GJM5UVwaMAlJ9QCKldAJ8VDdf51zmnZ",
+        "JJleN7RQNVh6dVNlx8bWcZbj5oG9JjFBDpPyB",
+        "kv95Q8jpQAhm9rkMAGnRswoG9KPlaGfLlrvjJ",
+        "l6vVQy5JQAsq4zbDmxryIwK546RVd5fpV1xqE",
+        "rvzVWmyKWwh9QlPZoyJ1IPNeQ8VEMec7eLzAp",
+        "zvPqwDxAwzhD8RJydzlnUP359EXAm5cl5Dnye",
+        "BJGxK3dvKkhZWl6jqA8KTXZJb61NjJf4bqlpa",
+        "3MjgX9wLXJTEwya1rGbmTlN4JGbwa4uZDGxj5",
+        "aQgVrmyPr7sNQyEdJlDeTAw5dxrB35iZBpMEj",
+        "4178kJjpkZFWrM6oQGAxSbLRE9xg4RcJQ8Pvj",
+        "NJz1jrbMjPhBeNLzanRKUMRZkmzqGZSy4LwGR",
+        "PJ3pZBXjZ7hEoNd3weQJTBQdvGn9xdFoPERe3",
+        "jvyVm8Xkm7hMGVx7mdo5IMREGqLVkES6VoeMJ",
+        "QlxoG3g7GZsQ7NExDgmdUamo3EW5yoTw5rVMJ",
+        "ZaQVymDpyBcyz3aQNEG1HxGLdlEBZLie6nBRD",
+        "MJrMNKGRNPhJ7P4rBkG6cJGxyb51ExtLJbrlV",
+        "1QNpM93LMWsgrBMo8lWdTmZjAlPQwjtp8b1Ke",
+        "ovqVmwNWmyh5jVPkwLZoIMxdjv78ydSod4mMV",
+        "gonVamZNa7tqBpMNkG8aI97oGjKvBofExjJVN",
+        "8gMGj9VvjZuVvmkreZPRCkVJbZ39yJsWbvB1p",
+        "EJm4BkEnB3hgbzoGnJ4KTmABa7M1PBt4qZNRx",
+        "wvaVX89xXqhRpWMygx3BsDraKeoPdniPerAw4",
+        "d1WV3maN3ZF6GD5lwEP8clJB9npR8PiJgZopR",
+        "W3jGyPgpykczBrD6EJMGUVjPBpe8x1f6LloVo",
+        "gonVamZNa7tqBpMNkG8aI973VlQ5amFE3gjJk",
+        "nvlVQ81bQAh1P3986WJxHevXGaQ15pCAx6PXz"
+      ]
+    },
+    {
+      "account_id": "NJz1jrbMjPhBeNLzanRKUMR3BeavVacrwgPWm",
+      "average_amount": {
+        "amount": -0.12
+      },
+      "category": [
+        "Interest",
+        "Interest Earned"
+      ],
+      "category_id": "15001000",
+      "description": "Interest payment",
+      "first_date": "2026-06-18",
+      "frequency": "MONTHLY",
+      "is_active": true,
+      "is_user_modified": false,
+      "last_amount": {
+        "amount": -0.12
+      },
+      "last_date": "2026-12-18",
+      "last_user_modified_datetime": "0001-01-01T00:00:00Z",
+      "merchant_name": "",
+      "personal_finance_category": {
+        "confidence_level": "UNKNOWN",
+        "detailed": "INCOME_INTEREST_EARNED",
+        "primary": "INCOME",
+        "version": "v2"
+      },
+      "predicted_next_date": "2027-01-18",
+      "status": "MATURE",
+      "stream_id": "JJleN7RQNVh6dVNlx8bWcZWwjXJW7pCdvWGEw",
+      "transaction_ids": [
+        "VBPAyNGwyqhaLKpPjwZvTGZkKorLVkH9BbrVb",
+        "qvrV18pq1AhbeQPo4XpycVwzEdr1Mztgz83jV",
+        "xv4VWQwRWKhqo3MzvxWjI7r3nkze53t63mbzW",
+        "7oZA593L5XtQlGPAB5yZUwKra5LJGrfdo4qlR",
+        "LJKZNqyQNPhgyPNKqZjDTAj8a3mGx8ikXg5Qa",
+        "DJbazdj4zBhdD8vbxXAnFWAovndjklU3yvmDp",
+        "6pQWb9NLbvTJej9APX1GcDqKbpQy1ei8wgjq3"
+      ]
+    }
+  ],
+  "outflow_streams": [
+    {
+      "account_id": "PJ3pZBXjZ7hEoNd3weQJTBQZ61a8LatwR9p7W",
+      "average_amount": {
+        "amount": 20
+      },
+      "category": [
+        "Transfer",
+        "Debit"
+      ],
+      "category_id": "21006000",
+      "description": "OPENAI *CHATGPT SUBSCR",
+      "first_date": "2026-06-18",
+      "frequency": "MONTHLY",
+      "is_active": true,
+      "is_user_modified": false,
+      "last_amount": {
+        "amount": 20
+      },
+      "last_date": "2026-12-18",
+      "last_user_modified_datetime": "0001-01-01T00:00:00Z",
+      "merchant_name": "OpenAI",
+      "personal_finance_category": {
+        "confidence_level": "UNKNOWN",
+        "detailed": "TRANSFER_OUT_ACCOUNT_TRANSFER",
+        "primary": "TRANSFER_OUT",
+        "version": "v2"
+      },
+      "predicted_next_date": "2027-01-18",
+      "status": "MATURE",
+      "stream_id": "nvlVQ81bQAh1P3986WJxHeaWj1oaz6t6NpX5p",
+      "transaction_ids": [
+        "AJA3kBb4kKhwyqpAnEP1IlPwQ9keZwu9QRmw9",
+        "nvlVQ81bQAh1P3986WJxHevjPkrlojuAjP4kK",
+        "mvRVX8ZaXAhLNQx6DVjBFmRDGzQk1DtgDRajP",
+        "9J1nM9N5M6h8kj5AnRZWuVzypR3xmyt4pz68K",
+        "RqdgyxXZyGHVBb4d68ZLCEZj43BdqjIag7Ej5",
+        "VBPAyNGwyqhaLKpPjwZvTGZqXxNJ5Ms97WbvQ",
+        "rvzVWmyKWwh9QlPZoyJ1IPNXb6DxKgf7KlLWQ"
+      ]
+    },
+    {
+      "account_id": "PJ3pZBXjZ7hEoNd3weQJTBQZ61a8LatwR9p7W",
+      "average_amount": {
+        "amount": 19.569999999999997
+      },
+      "category": [
+        "Service",
+        "Subscription"
+      ],
+      "category_id": "18061000",
+      "description": "Netflix",
+      "first_date": "2026-06-18",
+      "frequency": "MONTHLY",
+      "is_active": true,
+      "is_user_modified": false,
+      "last_amount": {
+        "amount": 19.57
+      },
+      "last_date": "2026-12-18",
+      "last_user_modified_datetime": "0001-01-01T00:00:00Z",
+      "merchant_name": "Netflix",
+      "personal_finance_category": {
+        "confidence_level": "UNKNOWN",
+        "detailed": "ENTERTAINMENT_TV_AND_MOVIES",
+        "primary": "ENTERTAINMENT",
+        "version": "v2"
+      },
+      "predicted_next_date": "2027-01-18",
+      "status": "MATURE",
+      "stream_id": "GJ9PxNBRxdh6Xo1MxaWNcMNWa4wNnAC1XrLpj",
+      "transaction_ids": [
+        "W3jGyPgpykczBrD6EJMGUVjAKmQ7bAt6koVMl",
+        "GJ9PxNBRxdh6Xo1MxaWNcM6a3RLowaS65Jd9G",
+        "bZkVzmQwzyholxkQ3W8aTe6ZldvX4ZumXgeL3",
+        "ywNlW8zDWrT6GxRBXWrgc3azVv9Gxzt4zkBdo",
+        "vvdVW893WlhlmzJKXA3wTz5MwjpENMuqMadxJ",
+        "DJbazdj4zBhdD8vbxXAnFWAovndjklU3yvmrL",
+        "KJqQNl9yNPhkaPNqLvwmIawEymnogxSRwVg7P"
+      ]
+    },
+    {
+      "account_id": "NJz1jrbMjPhBeNLzanRKUMR3BeavVacrwgPWm",
+      "average_amount": {
+        "amount": 12.650000000000002
+      },
+      "category": [
+        "Service",
+        "Subscription"
+      ],
+      "category_id": "18061000",
+      "description": "Spotify",
+      "first_date": "2026-06-18",
+      "frequency": "MONTHLY",
+      "is_active": true,
+      "is_user_modified": false,
+      "last_amount": {
+        "amount": 12.65
+      },
+      "last_date": "2026-12-18",
+      "last_user_modified_datetime": "0001-01-01T00:00:00Z",
+      "merchant_name": "Spotify",
+      "personal_finance_category": {
+        "confidence_level": "UNKNOWN",
+        "detailed": "ENTERTAINMENT_MUSIC_AND_AUDIO",
+        "primary": "ENTERTAINMENT",
+        "version": "v2"
+      },
+      "predicted_next_date": "2027-01-18",
+      "status": "MATURE",
+      "stream_id": "l6vVQy5JQAsq4zbDmxryIwbG5qdbkMHZeG5yG",
+      "transaction_ids": [
+        "wvaVX89xXqhRpWMygx3BsDrbp7VZJbfPbA8pg",
+        "KJqQNl9yNPhkaPNqLvwmIaw86bjDz8TRxgQ9n",
+        "d1WV3maN3ZF6GD5lwEP8clJMG4mjkMuJjopb5",
+        "eLAVxmQyxwh3r1MPqnpyIGM3rN84o3Hr4yGdp",
+        "pvKVRWplRAhJGQMkdbLecraZyv3lnZfpZ9drz",
+        "VBPAyNGwyqhaLKpPjwZvTGZqXxNJ5Ms97Wb1L",
+        "Xx7nVjEQVrhQjXJ7dV3kUP316nKqRwfbBdprL"
+      ]
+    }
+  ]
+}
