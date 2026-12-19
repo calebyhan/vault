@@ -42,8 +42,10 @@ If `supabase start` fails after `supabase link`, the link step pinned the hosted
 | M1 | `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox` | Sandbox everywhere except Vercel Production |
 | M1 | `TOKEN_ENCRYPTION_KEY` | 32 random bytes, base64: `openssl rand -base64 32` |
 | M2 | Production `PLAID_SECRET`, `PLAID_ENV=production` | Vercel **Production** scope only |
-| M3 | `ALERT_PUSHES=on` | Leave **unset** until Gate B is signed off. Off: alerts appear in Home's inbox but aren't pushed (connection alerts always push) |
-| M4 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Groq, OpenAI-compatible, Zero Data Retention on |
+| M3 | `ALERT_PUSHES=on` | Set in Production since Gate B (Dec 18, 2026). Off: alerts appear in Home's inbox but aren't pushed (connection alerts always push) |
+| M4 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Groq (`https://api.groq.com/openai/v1`, `openai/gpt-oss-120b`), OpenAI-compatible, Zero Data Retention on. Production only. Unset = the recap uses its template |
+| M4 | `LLM_FALLBACK_MODEL` | Optional; tried once after a 429 (`openai/gpt-oss-20b`: Groq's limits are per model) |
+| M4 | `RECAP_PUSHES=on` | Leave **unset** until 4 generated recaps have been read. Off: the recap is written and shown on Home but not pushed |
 
 ### Scheduled jobs
 
@@ -51,9 +53,9 @@ If `supabase start` fails after `supabase link`, the link step pinned the hosted
 
 | Job | Schedule | From |
 | --- | --- | --- |
-| `notifications` | every 15 minutes | Records alerts (M3) and delivers them outside quiet hours, held ones up to a day later; keeps Supabase awake. Recap in M4 |
+| `notifications` | every 15 minutes | Records alerts (M3) and delivers them outside quiet hours, held ones up to a day later; keeps Supabase awake. Then, after answering, writes last week's recap once it's due (from 08:00 Monday local); its push goes out with the next tick |
 | `snapshot` | daily, 23:30 America/New_York | M2: answers 202 at once, then syncs every healthy Item and writes one `balance_snapshots` row per account (results in the Vercel function log) |
-| `recap` | manual only | M4 |
+| `recap` | manual only | `POST /api/cron/recap?week=YYYY-MM-DD` (a Monday): writes or rewrites that week's recap and pushes nothing. Answers with status and source only, never the text; read it on Home under Earlier recaps |
 
 ## Testing
 

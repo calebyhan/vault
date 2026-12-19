@@ -1105,6 +1105,22 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - Data export and the offline dashboard snapshot.
 - From M3: the account sheet (rename, hide, See transactions, balance chart once 30 days of snapshots exist) and the holdings sheet.
 - Done when: 4 real past weeks have been generated and read, and the template and LLM versions agree on every number.
+- **M4 progress (Dec 19, 2026):** the recap pipeline is built and tested end to end with the model mocked: facts, highlights, template, validator, eligibility, `llm.ts`, the prompt, the recap step of the tick, the manual trigger and the Home card. Still to do: AI categorization, export, the offline snapshot, the account and holdings sheets.
+- *Decisions made while building the recap (Dec 18–19, 2026):*
+  - **Comparisons use everyday spending.** Charges that belong to a recurring stream are left out of the baseline, `byCategory` and the "usual" comparison, as `usualDailySpendCents` already does. Otherwise rent lands in one week of four: that week reads as a huge "Rent and utilities" swing and the other three as quiet weeks. `spentCents` stays the true total, and `recurringCents` / `everydayCents` say how it splits, so the note can say "$158, $55 of it on bills and subscriptions".
+  - **Coming up is the week after the recap's week** (Mon–Sun), whenever the recap is written, so a Wednesday recap looks at the same days as a Monday one. Card due dates are listed **without amounts**: a statement balance tied to a card is a balance, which the privacy rule keeps from the provider. The bill-cluster highlight counts bills only.
+  - **"Quiet" means went quiet that week**, not every quiet stream every week. New streams and price changes are judged as of the week's end, so a past week's recap is the same whenever it's generated.
+  - **Highlights rank by dollars moved**, after subscription changes, which always lead. Ties follow the table's order. An unusual charge replaces its own category's swing (one fact, said once). A merchant spike is looked for among the top 5 merchants.
+  - **Subscription prices keep their cents** ("Spotify went from $11.99 to $12.99"); every other amount is whole dollars. The prompt says so, and the validator matches within $1 either way.
+  - **The model sees dollars.** `factsForModel` turns every `…Cents` field into `…Usd`, so the model never does unit conversion. Stored facts stay in cents.
+  - **The template is held to the validator's number rule** (a test renders every scenario week), so the two versions can't disagree on a number by construction.
+  - **Notes are sentences** ("Usual amounts are based on 7 weeks so far.") so both versions can use them as they are.
+  - **The recap runs after the tick answers** (`after()`): one model call can take longer than cron-job.org waits. Its `weekly_recap` alert is recorded then and pushed by the next tick, behind `RECAP_PUSHES=on`, separate from `ALERT_PUSHES`. Home's Needs attention leaves `weekly_recap` rows out; the card is the recap's place.
+  - **Manual trigger:** `POST /api/cron/recap?week=…` never waits on eligibility (problems become notes), rewrites the week, keeps its regeneration count and never pushes. It answers with metadata only, so recap text never lands in a terminal or a log.
+  - **Reading recaps back:** the card lists up to 4 earlier ready recaps, which is how the 4 real past weeks get read before `RECAP_PUSHES` goes on.
+  - **Regenerate** goes through the service role (recaps are read-only to the user) and is refused past 3 per week or for a recap that isn't ready.
+  - **`ai_usage_events` waits for AI categorization.** The recap is one call a week; categorization is what needs a daily budget against Groq's 100 requests a day.
+  - **`LLM_FALLBACK_MODEL`** is an env var rather than a hard-coded `gpt-oss-20b`, so a provider switch stays an env change.
 
 **After MVP: v1 history import.** A one-time script reads v1’s local `transactions.db`, maps each v1 card to a v2 account, and imports only rows dated before that account’s earliest Plaid transaction, as `source = 'csv_v1'`. v1’s categories map to PFC primaries. Rows that overlap Plaid’s range are dropped, which avoids duplicates without any matching logic.
 
