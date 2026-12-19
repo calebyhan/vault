@@ -1162,6 +1162,12 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
   - **Closing a deep-linked sheet drops the param** (`?tx=`, `?account=`), so Back and reload don't open it again.
   - Recurring rows have `id="stream-…"` and are marked while targeted.
 - **Loading and error states.** Every tab is rendered on the server per request and had no `loading.tsx` or `error.tsx`. On a phone, switching tabs showed nothing while the queries ran, and a failed query showed Next's default error page. Add ledger-styled skeletons for each tab and an error boundary with Try again.
+
+  *Built (Dec 19, 2026):*
+  - **A `loading.tsx` for each tab:** the real title at once, then static placeholders in `tick-empty` shaped like that page. Home's placeholder is an empty runway strip. They don't pulse (Motion: nothing animates by itself), and they appear only after 180 ms, so a fast load never flashes them. Screen readers get "Loading Activity…" and `aria-busy`.
+  - **One `error.tsx` for every tab:** it sits inside the tabs layout, so the tab bar and the other tabs keep working. It shows the tab's title, "Couldn't load Recurring", Try again (Next 16's `retry`, which refetches) and the server's digest as "Reference …" to search the function log for. It never shows the error message, which can carry data. Offline, it says so and retries by itself when the connection returns. The wording is a pure, tested `tabErrorView`.
+  - **A `global-error.tsx`** for the root layout, on the same paper.
+  - **E2E:** a held tab request shows the skeleton. For the error state, the test revokes read access to `recurring_streams` inside the local Supabase container and restores it in a `finally`, so the boundary is tested against a real server failure. A failed RSC request alone doesn't reach the boundary; Next falls back to a full page load. These tests block the service worker, because once it controls the page, fetches go through it and `page.route` never sees them.
 - **Sync from Home.** Sync now lived only on Accounts. Make Home's “Synced 12 min ago” line the control.
 - **Show when a bank's access is about to expire.** `plaid_items.consent_expires_at` is saved from `PENDING_EXPIRATION` but nothing showed it. Show “Chase access ends Mar 3 · Renew” on Home's status line and on Accounts before it lapses, not after it breaks.
 - **Small fixes:** remember the recap's Hide state; Activity loads more on scroll as specced (the button stays as the fallback); the M1-era comment on the Accounts page; Settings' Gate B wording now that alert pushes are on.

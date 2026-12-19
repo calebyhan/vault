@@ -256,6 +256,17 @@ select:focus-visible,
   }
 }
 
+/* Loading placeholders appear only after a beat, so a fast load never flashes them. A delay, not motion. */
+.skeleton-body {
+  animation: skeleton-appear 0s linear 180ms both;
+}
+
+@keyframes skeleton-appear {
+  from {
+    visibility: hidden;
+  }
+}
+
 /* Sheets slide up from the bottom (Motion: "motion that answers an action"). */
 dialog.sheet[open] {
   animation: sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1);
