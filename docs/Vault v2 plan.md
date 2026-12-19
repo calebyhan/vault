@@ -1067,11 +1067,12 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 
 **Gate B: Data trust gate**
 
-- [ ] For one full statement cycle per card: no missing or duplicate transactions compared with the statement
-- [ ] Known subscriptions show up as recurring streams
-- [ ] Deposits from my parents count as income, and moves between my own accounts don’t
-- [ ] “Owed on cards” matches each issuer’s current balance including pending charges, with nothing counted twice or missed
-- [ ] Liabilities due dates and statement balances match the issuers’ sites
+- [x] For one full statement cycle per card: no missing or duplicate transactions compared with the statement
+- [x] Known subscriptions show up as recurring streams
+- [x] Deposits from my parents count as income, and moves between my own accounts don’t
+- [x] “Owed on cards” matches each issuer’s current balance including pending charges, with nothing counted twice or missed
+- [x] Liabilities due dates and statement balances match the issuers’ sites
+- **Signed off Dec 18, 2026.** Owed on cards stays `current_balance` + pending for every issuer, so no per-account setting was needed. Alert pushes can be turned on (`ALERT_PUSHES=on` in Vercel Production). Recap pushes still wait for 4 generated recaps to be read in M4.
 
 **M3: Features.** TDD for `lib/finance` (`isSpending`, safe to spend, radar flags, alert triggers), then the Home tab, the Recurring tab, and the 15-minute notifications cron job with quiet hours.
 - **M3 status (Dec 18, 2026): built.**
@@ -1082,7 +1083,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - **Activity added to M3 (Dec 18, 2026).** No milestone listed the Activity tab, but its overrides (`spending_override`, `income_override`, category) feed `isSpending` and `isIncome`, and Gate B's income check needs them. So it's built at the end of M3.
 - *Decisions made while building `lib/finance` (Dec 18, 2026):*
   - **Own-transfer matching** pairs a `TRANSFER_IN` only with a `TRANSFER_OUT` or `LOAN_PAYMENTS` outflow of the same amount on another account within 3 days, each outflow used once. Matching any outflow would let a $300 purchase cancel a $300 deposit from my parents.
-  - **Owed on cards** = `current_balance` + the card's pending rows. Whether an issuer already includes pending in `current` is a Gate B check per issuer; if one does, this becomes a per-account setting.
+  - **Owed on cards** = `current_balance` + the card's pending rows. Gate B confirmed this matches every linked issuer, so it stays one rule.
   - **Committed bills** use the stream's last amount (so a price increase counts at once), falling back to the average. A weekly stream repeats for every week in the horizon. A charge Plaid predicted but hasn't seen yet counts as due today. Quiet streams are left out.
   - **Usual daily spending** averages the 56 days before today, not including today.
   - **Runway states:** short < $0, tight < 7 days, otherwise comfortable. The 7–13 day range the visual spec left open reads as comfortable.
