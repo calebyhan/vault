@@ -46,9 +46,14 @@ export type CategoryFact = {
 export type RecapFacts = {
   weekStart: string;
   weekEnd: string;
+  /** Every spending charge in the week, bills included. */
   spentCents: number;
+  /** The part of spentCents that was charges from recurring streams (bills and subscriptions). */
+  recurringCents: number;
   baselineWeeks: number;
+  /** Weekly average of everyday spending (recurring charges left out), so a rent week isn't a swing. */
   baselineCents: number | null;
+  /** Everyday spending this week against baselineCents. */
   /** Null under 2 weeks of history: too little to call anything usual. */
   vsBaseline: { deltaCents: number; pct: number } | null;
   byCategory: CategoryFact[];
@@ -119,6 +124,12 @@ export function recapFacts(input: RecapInput, weekStart: string): RecapFacts {
   const spending = input.txs.filter((t) => classifier.isSpending(t));
   const week = spending.filter((t) => inRange(t, weekStart, weekEnd));
   const spentCents = week.reduce((sum, t) => sum + t.amountCents, 0);
+  // Monthly bills land in one week of four; leaving them out of every comparison keeps the rent week
+  // from reading as a swing and the other three from reading as quiet (as usualDailySpendCents does).
+  const recurringIds = new Set(input.streams.flatMap((s) => s.transactionIds));
+  const everyday = (rows: FinTx[]) => rows.filter((t) => !recurringIds.has(t.id));
+  const recurringCents = spentCents - everyday(week).reduce((sum, t) => sum + t.amountCents, 0);
+  const everydayCents = spentCents - recurringCents;
 
   // Baseline: up to 8 earlier weeks, counting a week once history reaches into it (as weekPace does).
   const earliest = input.historyStart ?? input.txs.reduce<string | null>((min, t) => (min === null || dayOf(t) < min ? dayOf(t) : min), null);
@@ -126,11 +137,12 @@ export function recapFacts(input: RecapInput, weekStart: string): RecapFacts {
   while (baselineWeeks < BASELINE_WEEKS && earliest !== null && addDateKeyDays(weekStart, -7 * baselineWeeks - 1) >= earliest) baselineWeeks++;
   const baselineFrom = addDateKeyDays(weekStart, -7 * baselineWeeks);
   const before = spending.filter((t) => inRange(t, baselineFrom, addDateKeyDays(weekStart, -1)));
+  const everydayBefore = everyday(before);
   const average = (total: number) => (baselineWeeks > 0 ? Math.round(total / baselineWeeks) : null);
-  const baselineCents = average(before.reduce((sum, t) => sum + t.amountCents, 0));
+  const baselineCents = average(everydayBefore.reduce((sum, t) => sum + t.amountCents, 0));
   const vsBaseline =
     baselineWeeks >= COMPARE_MIN_WEEKS && baselineCents
-      ? { deltaCents: spentCents - baselineCents, pct: pct(spentCents - baselineCents, baselineCents) }
+      ? { deltaCents: everydayCents - baselineCents, pct: pct(everydayCents - baselineCents, baselineCents) }
       : null;
 
   const sumBy = (rows: FinTx[], key: (t: FinTx) => string) => {
@@ -139,8 +151,8 @@ export function recapFacts(input: RecapInput, weekStart: string): RecapFacts {
     return totals;
   };
   const categoryOf = (t: FinTx) => t.category ?? "UNCATEGORIZED";
-  const weekByCat = sumBy(week, categoryOf);
-  const baseByCat = sumBy(before, categoryOf);
+  const weekByCat = sumBy(everyday(week), categoryOf);
+  const baseByCat = sumBy(everydayBefore, categoryOf);
   const byCategory: CategoryFact[] = [...new Set([...weekByCat.keys(), ...baseByCat.keys()])]
     .map((category) => {
       const cents = weekByCat.get(category) ?? 0;
@@ -238,6 +250,7 @@ export function recapFacts(input: RecapInput, weekStart: string): RecapFacts {
     weekStart,
     weekEnd,
     spentCents,
+    recurringCents,
     baselineWeeks,
     baselineCents,
     vsBaseline,

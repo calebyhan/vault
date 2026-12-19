@@ -34,20 +34,18 @@ describe("recapFacts: the week of Dec 14 (flight and textbooks)", () => {
     expect(facts.spentCents).toBe(46_363);
   });
 
-  it("averages 8 earlier weeks: 8 × 103.30 + Spotify 24.98 + phone 90 + Notion 10 + a refunded 25.99, ÷ 8", () => {
+  it("averages everyday spending over 8 earlier weeks; bills and subscriptions are left out", () => {
     expect(facts.baselineWeeks).toBe(8);
-    expect(facts.baselineCents).toBe(11_892); // 951.38 / 8 = 118.9225
-    expect(facts.vsBaseline).toEqual({ deltaCents: 34_471, pct: 290 });
+    expect(facts.baselineCents).toBe(10_330); // (8 × 103.30 + 25.99 − 25.99 refunded) / 8
+    expect(facts.recurringCents).toBe(0);
+    expect(facts.vsBaseline).toEqual({ deltaCents: 36_033, pct: 349 });
   });
 
-  it("compares each category with its own weekly average", () => {
+  it("compares each category's everyday spending with its own weekly average (the phone bill, Spotify and Notion aren't categories here)", () => {
     expect(facts.byCategory).toEqual([
       { category: "TRAVEL", label: "Travel", cents: 31_000, baselineCents: 0, deltaCents: 31_000, pct: null },
       { category: "GENERAL_MERCHANDISE", label: "Shopping", cents: 9_198, baselineCents: 0, deltaCents: 9_198, pct: null },
       { category: "FOOD_AND_DRINK", label: "Food and drink", cents: 6_165, baselineCents: 10_330, deltaCents: -4_165, pct: -40 },
-      { category: "RENT_AND_UTILITIES", label: "Rent and utilities", cents: 0, baselineCents: 1_125, deltaCents: -1_125, pct: -100 },
-      { category: "ENTERTAINMENT", label: "Entertainment", cents: 0, baselineCents: 312, deltaCents: -312, pct: -100 },
-      { category: "GENERAL_SERVICES", label: "Services", cents: 0, baselineCents: 125, deltaCents: -125, pct: -100 },
     ]);
   });
 
@@ -91,8 +89,8 @@ describe("recapFacts: other weeks of the scenario", () => {
     const facts = recapFacts(input(), "2026-12-07");
     expect(facts.spentCents).toBe(10_330);
     expect(facts.baselineWeeks).toBe(7);
-    expect(facts.baselineCents).toBe(12_115); // (7 × 103.30 + 124.98) / 7 = 121.154
-    expect(facts.vsBaseline).toEqual({ deltaCents: -1_785, pct: -15 });
+    expect(facts.baselineCents).toBe(10_330);
+    expect(facts.vsBaseline).toEqual({ deltaCents: 0, pct: 0 });
     expect(facts.income).toEqual({
       totalCents: 38_800,
       sources: [{ source: "Campus Dining Payroll", cents: 38_800, date: "2026-12-11" }],
@@ -104,6 +102,8 @@ describe("recapFacts: other weeks of the scenario", () => {
     const facts = recapFacts(input(), "2026-11-30");
     expect(facts.subscriptions.newStreams).toEqual([{ name: "Notion", cents: 1_000, date: "2026-12-05" }]);
     expect(facts.spentCents).toBe(15_830); // 103.30 + phone 45 + Notion 10
+    expect(facts.recurringCents).toBe(5_500);
+    expect(facts.byCategory.map((c) => c.category)).toEqual(["FOOD_AND_DRINK"]); // the headphones and their refund net to zero
     expect(facts.income.sources).toEqual([{ source: "a Zelle transfer", cents: 30_000, date: "2026-12-01" }]);
     expect(JSON.stringify(facts)).not.toMatch(/DOE/i);
   });
