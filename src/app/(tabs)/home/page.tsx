@@ -17,12 +17,12 @@ export const dynamic = "force-dynamic";
 // Regenerate calls the model from a server action on this page.
 export const maxDuration = 60;
 
-async function loadView(): Promise<{ view: HomeView; recap: RecapCardView | null }> {
-  const { supabase, user } = await getSession();
-  if (!user) return { view: { kind: "first-run" }, recap: null };
+async function loadView(): Promise<{ view: HomeView; recap: RecapCardView | null; now: Date }> {
   const now = new Date();
+  const { supabase, user } = await getSession();
+  if (!user) return { view: { kind: "first-run" }, recap: null, now };
   const [view, recap] = await Promise.all([getHomeView(supabase, user.id, now), getRecapCard(supabase, user.id, now)]);
-  return { view, recap };
+  return { view, recap, now };
 }
 
 function StatusLine({ status }: { status: Status }) {
@@ -59,11 +59,12 @@ function FirstRun() {
 }
 
 export default async function HomePage() {
-  const { view, recap } = await loadView();
+  const { view, recap, now } = await loadView();
   if (view.kind === "first-run") return <FirstRun />;
 
   return (
-    <div className="page-shell">
+    // The offline banner reads this: a cached copy of Home says how old its numbers are.
+    <div className="page-shell" data-rendered-at={now.toISOString()}>
       <h1 className="sr-only">Home</h1>
       <StatusLine status={view.status} />
 

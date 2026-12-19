@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { offlineTitle } from "@/lib/format/offline";
 
 const CHECK_TIMEOUT_MS = 4000;
 const RECHECK_INTERVAL_MS = 15000;
@@ -67,6 +68,10 @@ export function OfflineBanner() {
   if (!isOffline || dismissed) return null;
 
   const close = () => setDismissed(true);
+  // Home stamps when it was rendered; offline, the page on screen is the cached copy, so its stamp
+  // is how old the numbers are.
+  const renderedAt = document.querySelector<HTMLElement>("[data-rendered-at]")?.dataset.renderedAt ?? null;
+  const title = offlineTitle(renderedAt, new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
 
   return (
     <dialog
@@ -85,7 +90,7 @@ export function OfflineBanner() {
       <div className="relative z-10 mx-4 mb-[calc(var(--nav-h)+1rem)] w-full max-w-sm rounded-2xl border border-rule bg-raised p-5 sm:mb-0">
         <div className="flex items-center justify-between gap-4">
           <p id="offline-dialog-title" className="text-section font-semibold">
-            You&apos;re offline
+            {title}
           </p>
           <button
             type="button"
