@@ -13,7 +13,9 @@ async function postJson<T>(url: string, body?: unknown): Promise<{ ok: boolean; 
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return { ok: res.ok, data: (await res.json().catch(() => ({}))) as T & { error?: string } };
+  // Both bodies are read leniently: an error body may carry { error }, and a missing body reads as {}.
+  if (!res.ok) return { ok: false, data: (await res.json().catch(() => ({}))) as T & { error?: string } };
+  return { ok: true, data: (await res.json().catch(() => ({}))) as T & { error?: string } };
 }
 
 function Status({ text, error }: { text: string | null; error?: boolean }) {

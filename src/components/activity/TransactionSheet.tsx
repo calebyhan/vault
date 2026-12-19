@@ -110,6 +110,79 @@ function RulePanel({
   );
 }
 
+/** Amount, dates and account: the facts the sheet shows but doesn't edit. */
+function TxFacts({ tx, outflow }: { tx: TxDetail; outflow: boolean }) {
+  const authorized = tx.authorizedDate && tx.authorizedDate !== tx.date ? `, authorized ${weekdayDate(tx.authorizedDate)}` : "";
+  return (
+    <>
+      <p className="text-wide text-[2rem] font-[760] leading-tight tabular-nums">
+        {outflow ? "" : "+"}
+        {formatCents(Math.abs(tx.amountCents), { dollars: true })}
+      </p>
+      <p className="text-secondary text-ink-soft">
+        {weekdayDate(tx.date)}
+        {authorized}
+      </p>
+      <p className="text-secondary text-ink-soft">
+        {tx.account}
+        {tx.pending ? ", pending" : ""}
+      </p>
+    </>
+  );
+}
+
+/** The bank's own description and the way to every charge from this merchant. */
+function TxFooter({ tx, onLeave }: { tx: TxDetail; onLeave: () => void }) {
+  return (
+    <>
+      {tx.bankDescription && (
+        <p className="mt-4 text-secondary text-ink-soft">
+          Bank description <span className="text-condensed text-ink">{tx.bankDescription}</span>
+        </p>
+      )}
+      {tx.merchantKey && (
+        <Link
+          href={filterHref(parseActivityParams({}), { merchant: tx.merchantKey })}
+          onClick={onLeave}
+          className="mt-4 inline-flex min-h-11 items-center text-body font-medium text-intaglio underline underline-offset-4"
+        >
+          See all {tx.merchant} charges
+        </Link>
+      )}
+    </>
+  );
+}
+
+/** Loads the transaction and its note draft; refresh reloads it after an edit, and the page behind it. */
+function useTransaction(id: string) {
+  const router = useRouter();
+  const [tx, setTx] = useState<TxDetail | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [note, setNoteText] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    getTransaction(id).then((detail) => {
+      if (!live) return;
+      if (detail) {
+        setTx(detail);
+        setNoteText(detail.note);
+      } else setFailed(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  const refresh = async () => {
+    const fresh = await getTransaction(id);
+    if (fresh) setTx(fresh);
+    router.refresh();
+  };
+
+  return { tx, failed, note, setNoteText, refresh };
+}
+
 /** The transaction sheet (plan: Activity → Transaction sheet). Every edit saves at once, with Undo. */
 export function TransactionSheet({
   id,
@@ -125,35 +198,30 @@ export function TransactionSheet({
   /** The undo toast, rendered inside the modal so it isn't inert. */
   children?: React.ReactNode;
 }) {
-  const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
-  const [tx, setTx] = useState<TxDetail | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { tx, failed, note, setNoteText, refresh } = useTransaction(id);
   const [prompt, setPrompt] = useState<RulePrompt | null>(null);
-  const [note, setNoteText] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     ref.current?.showModal();
-    let live = true;
-    getTransaction(id).then((detail) => {
-      if (!live) return;
-      if (detail) {
-        setTx(detail);
-        setNoteText(detail.note);
-      } else setFailed(true);
-    });
-    return () => {
-      live = false;
-    };
-  }, [id]);
+  }, []);
 
   const toast = (text: string, undo?: () => Promise<boolean>) => onToast({ id: ++toastSeq, text, undo });
-  const refresh = async () => {
-    const fresh = await getTransaction(id);
-    if (fresh) setTx(fresh);
-    router.refresh();
-  };
+
+  /** After a save: report a failure, or refresh and offer Undo (which reverts, then refreshes). */
+  async function settle(ok: boolean, failure: string, success: string, revert: () => Promise<{ ok: boolean }>, onUndone?: () => void) {
+    if (!ok) return toast(failure);
+    await refresh();
+    toast(success, async () => {
+      const undone = (await revert()).ok;
+      if (undone) {
+        onUndone?.();
+        await refresh();
+      }
+      return undone;
+    });
+  }
 
   async function whileBusy<T>(run: () => Promise<T>): Promise<T> {
     setBusy(true);
@@ -168,14 +236,8 @@ export function TransactionSheet({
     if (!tx || category === tx.category) return;
     const previousOverride = tx.categorySource === "Changed by you" ? tx.category : null;
     const ok = await whileBusy(async () => (await setCategory(tx.id, category)).ok);
-    if (!ok) return toast("Couldn’t change the category. Try again.");
-    await refresh();
-    toast("Category changed.", async () => {
-      const undone = (await setCategory(tx.id, previousOverride)).ok;
-      if (undone) await refresh();
-      return undone;
-    });
-    if (tx.merchantKey) setPrompt({ category, similar: null, chosen: [] });
+    await settle(ok, "Couldn’t change the category. Try again.", "Category changed.", () => setCategory(tx.id, previousOverride));
+    if (ok && tx.merchantKey) setPrompt({ category, similar: null, chosen: [] });
   }
 
   async function wantAll() {
@@ -188,42 +250,25 @@ export function TransactionSheet({
   async function applyAll(keys: string[], category: string) {
     const result = await whileBusy(() => applyRule(keys, category));
     setPrompt(null);
-    if (!result.ok) return toast("Couldn’t save the rule. Try again.");
-    await refresh();
-    toast(`${categoryLabel(category)} for ${keys.length === 1 ? `every ${tx!.merchant} charge` : `${keys.length} merchants`}.`, async () => {
-      const undone = (await restoreRules(result.previous)).ok;
-      if (undone) await refresh();
-      return undone;
-    });
+    const scope = keys.length === 1 ? `every ${tx!.merchant} charge` : `${keys.length} merchants`;
+    await settle(result.ok, "Couldn’t save the rule. Try again.", `${categoryLabel(category)} for ${scope}.`, () =>
+      restoreRules(result.previous)
+    );
   }
 
   async function saveNote() {
     if (!tx || note.trim() === tx.note.trim()) return;
     const before = tx.note;
     const ok = (await setNote(tx.id, note)).ok;
-    if (!ok) return toast("Couldn’t save the note. Try again.");
-    await refresh();
-    toast("Note saved.", async () => {
-      const undone = (await setNote(tx.id, before)).ok;
-      if (undone) {
-        setNoteText(before);
-        await refresh();
-      }
-      return undone;
-    });
+    await settle(ok, "Couldn’t save the note. Try again.", "Note saved.", () => setNote(tx.id, before), () => setNoteText(before));
   }
 
   async function countsAs(field: "spending" | "income", value: boolean | null) {
     if (!tx) return;
     const before = field === "spending" ? tx.spendingOverride : tx.incomeOverride;
     const ok = (await setCountsAs(tx.id, field, value)).ok;
-    if (!ok) return toast("Couldn’t save that. Try again.");
-    await refresh();
-    toast(value === false ? `Not counted as ${field}.` : `Counted as ${field}.`, async () => {
-      const undone = (await setCountsAs(tx.id, field, before)).ok;
-      if (undone) await refresh();
-      return undone;
-    });
+    const success = value === false ? `Not counted as ${field}.` : `Counted as ${field}.`;
+    await settle(ok, "Couldn’t save that. Try again.", success, () => setCountsAs(tx.id, field, before));
   }
 
   const close = () => {
@@ -254,18 +299,7 @@ export function TransactionSheet({
       {failed && <p className="mt-2 text-body text-alert">Couldn’t load this transaction.</p>}
       {tx && (
         <div className="mt-2">
-          <p className="text-wide text-[2rem] font-[760] leading-tight tabular-nums">
-            {outflow ? "" : "+"}
-            {formatCents(Math.abs(tx.amountCents), { dollars: true })}
-          </p>
-          <p className="text-secondary text-ink-soft">
-            {weekdayDate(tx.date)}
-            {tx.authorizedDate && tx.authorizedDate !== tx.date ? `, authorized ${weekdayDate(tx.authorizedDate)}` : ""}
-          </p>
-          <p className="text-secondary text-ink-soft">
-            {tx.account}
-            {tx.pending ? ", pending" : ""}
-          </p>
+          <TxFacts tx={tx} outflow={outflow} />
 
           <div className="mt-5">
             <label htmlFor="tx-category" className="text-body">
@@ -320,20 +354,7 @@ export function TransactionSheet({
 
           <CountsAs outflow={outflow} countsNow={countsNow} onChange={(value) => countsAs(countsField, value)} />
 
-          {tx.bankDescription && (
-            <p className="mt-4 text-secondary text-ink-soft">
-              Bank description <span className="text-condensed text-ink">{tx.bankDescription}</span>
-            </p>
-          )}
-          {tx.merchantKey && (
-            <Link
-              href={filterHref(parseActivityParams({}), { merchant: tx.merchantKey })}
-              onClick={close}
-              className="mt-4 inline-flex min-h-11 items-center text-body font-medium text-intaglio underline underline-offset-4"
-            >
-              See all {tx.merchant} charges
-            </Link>
-          )}
+          <TxFooter tx={tx} onLeave={close} />
         </div>
       )}
       {children}

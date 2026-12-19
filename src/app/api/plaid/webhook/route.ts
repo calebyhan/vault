@@ -10,6 +10,8 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 // Public route (the proxy lets it through); it authenticates Plaid by the Plaid-Verification JWT.
+// handlePlaidWebhook runs verifyPlaidWebhook (src/lib/plaid/webhook-verify.ts) before anything else and answers 401.
+// react-doctor-disable-next-line react-doctor/webhook-signature-risk
 export async function POST(request: NextRequest) {
   // The raw text, byte for byte: request_body_sha256 is whitespace-sensitive.
   const rawBody = await request.text();
