@@ -28,6 +28,8 @@ Put local values in `.env.local` (git-ignored). `supabase status -o env` prints 
 
 If `supabase start` fails after `supabase link`, the link step pinned the hosted project's service versions under `supabase/.temp/` (`*-version` files); move those aside and start again.
 
+`npm run import:v1` (dry run) or `npm run import:v1 -- --write` imports v1's history (plan: After MVP). It reads v1's database read-only from its Electron data folder (or `--db <path>`), and `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `ALLOWED_USER_ID` from the environment. It prints counts only.
+
 `npm run record:sandbox` reads `PLAID_CLIENT_ID` and `PLAID_SANDBOX_SECRET` from `.env.local`. It is pinned to Plaid Sandbox and never reads `PLAID_SECRET`.
 
 ### Environment variables

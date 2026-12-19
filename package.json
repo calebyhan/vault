@@ -20,6 +20,7 @@
     "test:int": "vitest run --config vitest.integration.config.ts",
     "check:bundle": "node scripts/check-client-bundle.mjs",
     "record:sandbox": "tsx --env-file-if-exists=.env.local scripts/record-sandbox.ts",
+    "import:v1": "tsx --env-file-if-exists=.env.local scripts/import-v1.ts",
     "record:webhook": "tsx --env-file-if-exists=.env.local scripts/record-webhook.ts",
     "e2e:live": "playwright test -c playwright.live.config.ts"
   },

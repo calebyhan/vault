@@ -1136,6 +1136,13 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
   - **`LLM_FALLBACK_MODEL`** is an env var rather than a hard-coded `gpt-oss-20b`, so a provider switch stays an env change.
 
 **After MVP: v1 history import.** A one-time script reads v1’s local `transactions.db`, maps each v1 card to a v2 account, and imports only rows dated before that account’s earliest Plaid transaction, as `source = 'csv_v1'`. v1’s categories map to PFC primaries. Rows that overlap Plaid’s range are dropped, which avoids duplicates without any matching logic.
+- **Done (Dec 19, 2026):** 112 rows imported, Jul 5 – Dec 23, 2024, all onto the Chase credit card. `npm run import:v1` is a dry run; `-- --write` imports and replaces any earlier v1 import, so it can be rerun.
+- *What the plan got wrong, and what changed:*
+  - **v1 never recorded a card.** Its `transactions` table has no card or account column, so "map each v1 card to a v2 account" was impossible as written, and I didn't want to map cards by hand. The script infers the account instead. v1 rows inside Plaid's range are matched to Plaid rows: same amount, a date within 3 days, a similar merchant (the M3 matcher), each Plaid row used once. That shows which account v1 was tracking, merchant by merchant. Older rows go to their merchant's matched account, else to the clear majority account (at least 10 matches and 60%); a row that can't be placed is skipped, never guessed. Against real data: 176 of 415 overlapping v1 rows matched, 90% of them on the Chase card.
+  - **Transfers are left out** (190 rows). v1 stored every amount as positive, so a transfer has no direction, and guessing would make balances and income wrong. Transfers never count as spending anyway.
+  - **Purchases become money out and income money in**, in Plaid's sign. Foreign-currency rows use v1's stored USD amount. Dates before 2010 are dropped (one row was dated 2001, a v1 parsing error).
+  - **Categories:** Dining, Groceries and Gas keep their PFC detailed category for the later reward mapping, and get `pfc_confidence` MEDIUM. v1's "Other" comes in uncategorized with UNKNOWN confidence, so AI categorization picks it up.
+  - **How it ran:** locally, against production, with the service-role key taken from the logged-in Supabase CLI inside the one command, never printed or written down. `vercel env pull` was not used: it would bring the Production Plaid keys onto the machine. The report prints counts, date ranges and account names only.
 
 ## Open questions and later ideas
 
@@ -1149,7 +1156,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - [x] Bootstrap: copy from axis at a fixed commit, no shared package. Same GitHub repo, with v1 kept on a branch and its tags.
 - [x] Supabase: a separate project from axis.
 - [x] Categories: PFC as the only list; reward categories come later as a mapping.
-- [x] v1 history: import after MVP, only rows older than Plaid’s range.
+- [x] v1 history: import after MVP, only rows older than Plaid’s range. Done Dec 19, 2026 (accounts inferred; see After MVP).
 - [x] Plaid team: none yet. A new team should be on the Trial plan. Confirm this in M0.
 - [x] Fidelity cash management account: none, so Fidelity is investments only.
 - [x] Name: keep “Vault.”
