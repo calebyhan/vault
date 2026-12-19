@@ -27,6 +27,8 @@ describe("toCents", () => {
     expect(() => toCents("abc")).toThrow();
     expect(() => toCents(Number.NaN)).toThrow();
     expect(() => toCents(Infinity)).toThrow();
+    expect(() => toCents("1e999")).toThrow(); // overflows to Infinity in exponent form
+    expect(toCents("1.5e2")).toBe(15_000);
   });
 
   it("property: cents in equals cents out (number and string forms)", () => {

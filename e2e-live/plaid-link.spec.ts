@@ -7,7 +7,7 @@ import { E2E } from "../e2e/support/constants";
 
 // Gate A through the real UI and live Plaid Sandbox: link, duplicate refusal, reset_login →
 // needs repair → Reconnect in update mode, with the slot count unchanged throughout.
-// global-setup seeds First Platypus Bank and Tartan Bank, so this links First Gingham (ins_109509).
+// global-setup seeds the scenario (Chase, American Express, Fidelity) and Tartan Bank, so this links First Gingham (ins_109509).
 
 const INSTITUTION = "First Gingham Credit Union";
 
@@ -108,14 +108,14 @@ test("link, refuse a duplicate, reset_login → needs repair → Reconnect in up
 }) => {
   await signInAs(context, E2E.allowedUser, baseURL!);
   await page.goto("/accounts");
-  await expect(page.getByText("2 of 10 connections used, 2 held in reserve")).toBeVisible();
+  await expect(page.getByText("4 of 10 connections used, 2 held in reserve")).toBeVisible();
 
   // 1. Link through the real Plaid Link.
   await page.getByRole("button", { name: "Link an institution" }).click();
   await page.getByRole("button", { name: "A bank or credit card" }).click();
   await completeLink(page);
   await expect(page.getByRole("heading", { level: 2, name: INSTITUTION })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("3 of 10 connections used, 2 held in reserve")).toBeVisible();
+  await expect(page.getByText("5 of 10 connections used, 2 held in reserve")).toBeVisible();
   const [item] = await gingham();
   expect(item.status).toBe("ok");
   const sealed = fromPgBytea(String(item.access_token_enc));
@@ -127,7 +127,7 @@ test("link, refuse a duplicate, reset_login → needs repair → Reconnect in up
   await completeLink(page);
   await expect(page.getByText(`${INSTITUTION} is already linked`)).toBeVisible({ timeout: 30_000 });
   expect(await gingham()).toHaveLength(1);
-  expect(await itemCount()).toBe(3);
+  expect(await itemCount()).toBe(5);
 
   // 3. reset_login on the stored (decrypted) token, then Sync now finds the broken login.
   const key = Buffer.from(process.env.TOKEN_ENCRYPTION_KEY ?? "", "base64");
@@ -152,8 +152,8 @@ test("link, refuse a duplicate, reset_login → needs repair → Reconnect in up
   await completeLink(page);
   await expect(page.getByText(`${INSTITUTION} needs reconnecting.`)).toBeHidden({ timeout: 30_000 });
   expect((await gingham())[0]).toMatchObject({ id: item.id, status: "ok", error_code: null });
-  expect(await itemCount()).toBe(3);
-  await expect(page.getByText("3 of 10 connections used, 2 held in reserve")).toBeVisible();
+  expect(await itemCount()).toBe(5);
+  await expect(page.getByText("5 of 10 connections used, 2 held in reserve")).toBeVisible();
   await client.accounts.get({ access_token: accessToken }); // the same token works again
   // The repaired route syncs in the background; it finishes cleanly with the same Item.
   await expect

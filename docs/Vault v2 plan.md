@@ -41,7 +41,7 @@ Slots 1–4 are the accounts I use today and get linked in M2. Slots 5–7 are h
 | 1 | Chase | Checking, credit cards | `transactions`; `liabilities` if supported | OAuth. Included in Trial (the Dashboard shows “Automatic bank access”, Dec 17) |
 | 2 | American Express | Credit cards | `transactions`; `liabilities` if supported | OAuth. Covered by “Automatic bank access” on Trial; `/institutions/get_by_id` before linking |
 | 3 | Bank of America | Checking, credit cards | `transactions`; `liabilities` if supported | OAuth. Included in Trial |
-| 4 | Fidelity | Brokerage, retirement (no cash management account) | `investments` only | **Unknown on Trial.** There is no way to request it on Trial (see below). Try it last in M2; if Link doesn’t offer it, no Item is created and no slot is spent |
+| 4 | Fidelity | Brokerage, retirement (no cash management account) | `investments` only | **Works on Trial: linked Dec 18, 2026 (M2).** There was no way to request it on Trial (see below), so it was tried last |
 | 5 | Robinhood (future) | Brokerage, and the Gold Card or Robinhood Banking if I ever use them | `investments`; `transactions` if it has cash or card accounts | Plaid’s Investments product supports Robinhood, including tax lots |
 | 6 | Capital One (future) | Credit cards, including any Discover card | `transactions`; `liabilities` if supported | OAuth. Check with `/institutions/get_by_id` before linking |
 | 7 | Citi (future) | Credit cards | `transactions`; `liabilities` if supported | OAuth. Check with `/institutions/get_by_id` before linking |
@@ -1055,6 +1055,10 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 
 - Set Production env vars on Vercel only. Link Chase and compare a full month of transactions and the balances with the bank’s site. Then link Amex and BofA, and Fidelity once access is granted.
 - Start the daily `balance_snapshots` cron job here, not in M3, because the net worth line in the recap needs history to compare against.
+  *Progress (Dec 18, 2026):*
+  - Production keys are set in Vercel (Production scope only). Chase is linked, and a month of its transactions and its balances match the bank's site. Amex, BofA and Fidelity are linked: 4 of 10 slots used.
+  - The snapshot job is scheduled on cron-job.org, and its first run wrote a row.
+  - Found in Production: `NEXT_PUBLIC_APP_URL` was blank in Vercel. The webhook URL needs it, so link-token creation failed before reaching Plaid, with no Item and no slot used. Fixed by setting it to the production URL. Next.js inlines `NEXT_PUBLIC_*` at build time, so it needed a redeploy.
   *Built in M2 (Dec 18, 2026):*
   - `POST /api/cron/snapshot` answers 202 at once and does the work in `after()`. Syncing every Item can take longer than a cron service waits; results and failures go to the function log.
   - It first runs `syncItem` on every `ok` Item, so the balances are today's and a missed webhook gets caught up within a day. Items that need repair aren't synced but keep their last known balance. Revoked Items are left out.
@@ -1063,18 +1067,43 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 
 **Gate B: Data trust gate**
 
-- [ ] For one full statement cycle per card: no missing or duplicate transactions compared with the statement
-- [ ] Known subscriptions show up as recurring streams
-- [ ] Deposits from my parents count as income, and moves between my own accounts don’t
-- [ ] “Owed on cards” matches each issuer’s current balance including pending charges, with nothing counted twice or missed
-- [ ] Liabilities due dates and statement balances match the issuers’ sites
+- [x] For one full statement cycle per card: no missing or duplicate transactions compared with the statement
+- [x] Known subscriptions show up as recurring streams
+- [x] Deposits from my parents count as income, and moves between my own accounts don’t
+- [x] “Owed on cards” matches each issuer’s current balance including pending charges, with nothing counted twice or missed
+- [x] Liabilities due dates and statement balances match the issuers’ sites
+- **Signed off Dec 18, 2026.** Owed on cards stays `current_balance` + pending for every issuer, so no per-account setting was needed. Alert pushes can be turned on (`ALERT_PUSHES=on` in Vercel Production). Recap pushes still wait for 4 generated recaps to be read in M4.
 
 **M3: Features.** TDD for `lib/finance` (`isSpending`, safe to spend, radar flags, alert triggers), then the Home tab, the Recurring tab, and the 15-minute notifications cron job with quiet hours.
+- **M3 status (Dec 18, 2026): built.**
+  - `lib/finance`: classifier, cadence, safe to spend and runway, radar, pace, net worth and card status, alert triggers, similarity matcher.
+  - The query boundary, plus the 15-minute notifications tick with quiet hours (alert pushes gated).
+  - Tabs: Home, Recurring and Activity; Accounts' net worth and card state; Settings' money and alert controls.
+  - **Moved to M4 polish:** the account sheet (rename, hide, See transactions, balance chart) and the Fidelity holdings sheet. Both are display-only additions to Accounts, and Settings already has the spending-cash toggles.
+- **Activity added to M3 (Dec 18, 2026).** No milestone listed the Activity tab, but its overrides (`spending_override`, `income_override`, category) feed `isSpending` and `isIncome`, and Gate B's income check needs them. So it's built at the end of M3.
+- *Decisions made while building `lib/finance` (Dec 18, 2026):*
+  - **Own-transfer matching** pairs a `TRANSFER_IN` only with a `TRANSFER_OUT` or `LOAN_PAYMENTS` outflow of the same amount on another account within 3 days, each outflow used once. Matching any outflow would let a $300 purchase cancel a $300 deposit from my parents.
+  - **Owed on cards** = `current_balance` + the card's pending rows. Gate B confirmed this matches every linked issuer, so it stays one rule.
+  - **Committed bills** use the stream's last amount (so a price increase counts at once), falling back to the average. A weekly stream repeats for every week in the horizon. A charge Plaid predicted but hasn't seen yet counts as due today. Quiet streams are left out.
+  - **Usual daily spending** averages the 56 days before today, not including today.
+  - **Runway states:** short < $0, tight < 7 days, otherwise comfortable. The 7–13 day range the visual spec left open reads as comfortable.
+  - **Radar totals** leave out quiet streams. Card payments and transfers aren't subscriptions; one shared `isBillStream` rule decides that for the radar and for committed bills.
+  - **Alerts only look at recent activity:** a charge must have been stored in the last 72 hours and be dated in the last 7 days. Price increases use the radar's >3% rule, and the newest charge must be in the last 7 days. A possible duplicate needs the same merchant key and amount at most 1 day apart (Plaid gives dates, not times). The median rule for large charges needs at least 5 charges in that category over 8 weeks. Keys use the pending id a posted row replaced, so one charge alerts once.
+  - **Runway strip notches aren't tap targets.** Thirty ticks on a phone are about 11 px each, far under the 44 px minimum. The strip names up to three bills under their days, tapping it opens the breakdown sheet, and Coming up lists every bill and card due date. Card due dates are notches too (money leaves that day), though they're already counted in "owed on cards".
+  - **Home's status line** reports the oldest sync among working connections. A broken connection shows its own banner, and the number gets a "may be off" line.
+  - **The E2E seed is the scenario moved to today.** Safe to spend doesn't change when the whole scenario moves in time (a property test checks this), so E2E asserts the same $1,014 on any date.
+  - **Activity pages hold whole days.** A page is 50 rows rounded up to the end of the last day, and the cursor is that day. Each day header's spending total always covers every row of the day. Day totals and the summary use `isSpending`, with own-transfer matching fed by transfer rows within 3 days of the page.
+  - **"Transfers: hidden" hides only real transfers.** Rows that are neither spending nor income and sit in a transfer or loan-payment category are hidden. Money from my parents arrives as `TRANSFER_IN` but counts as income, so it stays visible, and Activity shows its category as "Income".
+  - **Row accessible names come from the visible text,** with screen-reader-only commas and an "in" for inflows ("DoorDash, Food and drink, Amex Gold 1004, 23.40, Pending"). The spec's suggested label put the amount first; an `aria-label` that reorders what's on screen fails WCAG 2.5.3 (label in name), which axe enforces in E2E. The same rule shaped Home's hero button. Long institution names are shortened in rows (American Express → Amex, Bank of America → BofA).
+  - **The transaction sheet's Undo toast renders inside the sheet,** because a modal dialog makes the rest of the page inert. The list stays mounted when an edit filters its own row out, so the open sheet and its Undo survive (found by E2E).
+  - **Similar merchants:** v1's Jaro-Winkler matcher is ported to work on `merchant_key`. A merchant is suggested when at least half its words match, or its Jaro-Winkler score is at least 0.85 (the plan's "DOORDASH*CHIPOTLE" and "DD DOORDASH" both qualify). Choosing "All DoorDash" writes `merchant_rules`, and its Undo puts back whatever rules were there before.
+  - **Alert pushes stay off for real data until Gate B sign-off.** The notifications tick records alerts in the Home inbox. Pushing them (other than connection broken, live since M1) waits for a switch I turn on after Gate B.
 
 **M4: Weekly recap and polish.**
 - TDD in this order: `recap-facts`, `rankHighlights`, the template, the validator, eligibility. Then `llm.ts`, the prompt, the recap check in the notifications tick, and the card.
 - AI categorization batches for low-confidence merchants.
 - Data export and the offline dashboard snapshot.
+- From M3: the account sheet (rename, hide, See transactions, balance chart once 30 days of snapshots exist) and the holdings sheet.
 - Done when: 4 real past weeks have been generated and read, and the template and LLM versions agree on every number.
 
 **After MVP: v1 history import.** A one-time script reads v1’s local `transactions.db`, maps each v1 card to a v2 account, and imports only rows dated before that account’s earliest Plaid transaction, as `source = 'csv_v1'`. v1’s categories map to PFC primaries. Rows that overlap Plaid’s range are dropped, which avoids duplicates without any matching logic.
@@ -1103,7 +1132,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - [x] I pay every card in full, so safe to spend subtracts each card’s full current balance.
 - [x] Income is irregular (parents + odd sources), so safe to spend has no payday. It shows runway at my usual pace, with an optional next income date.
 - [ ] Preview deployments and Supabase (found while deploying M0, decide before M1): there is one Supabase project, so a Preview deploy with Plaid Sandbox keys would write Sandbox Items into the same `plaid_items` table the slot guard counts, and mix fake data with real. For now Preview has no `ALLOWED_USER_ID` (it fails closed) and gets no Plaid keys. Options: keep Preview locked and develop against local Supabase (free, recommended), or a second free Supabase project for Preview (uses the free tier's second slot).
-- [ ] Does Fidelity work on Trial? It can’t be requested there; find out by trying it last in M2 (no slot is spent if Link refuses it).
+- [x] Does Fidelity work on Trial? It can’t be requested there. **Yes:** it linked on Dec 18, 2026 in M2, with `investments` only.
 - [x] Does Mona Sans have `tnum`? Yes, with a small width drift; Martian Grotesk has none, so Mona Sans stays (Typography).
 
 **Later ideas (v2.1 and beyond)**

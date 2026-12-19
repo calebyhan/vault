@@ -1,0 +1,152 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { categoryLabel, PFC_PRIMARIES } from "@/lib/activity/categories";
+import { filterHref, isFiltered, type ActivityFilter, type Range } from "@/lib/activity/params";
+
+const control = "inline-flex min-h-11 items-center rounded-[10px] border border-button-edge bg-raised px-3 text-secondary font-medium text-ink";
+const RANGES: [Range, string][] = [
+  ["all", "All time"],
+  ["this-month", "This month"],
+  ["last-month", "Last month"],
+  ["90d", "Last 90 days"],
+  ["custom", "Custom range"],
+];
+
+function MultiSelect({ label, summary, options, selected, onChange }: {
+  label: string;
+  summary: string;
+  options: { value: string; label: string }[];
+  selected: string[];
+  onChange: (values: string[]) => void;
+}) {
+  return (
+    <details className="relative">
+      <summary className={`${control} cursor-pointer list-none`} aria-label={`${label}: ${summary}`}>
+        {summary}
+      </summary>
+      <fieldset className="absolute left-0 z-20 mt-1 max-h-72 w-64 overflow-y-auto rounded-xl border border-rule bg-raised p-2 shadow-sm">
+        <legend className="sr-only">{label}</legend>
+        {options.map((o) => (
+          <label key={o.value} className="flex min-h-11 cursor-pointer items-center gap-3 px-2 text-body">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-intaglio"
+              checked={selected.includes(o.value)}
+              onChange={(e) => onChange(e.target.checked ? [...selected, o.value] : selected.filter((v) => v !== o.value))}
+            />
+            <span className="text-condensed">{o.label}</span>
+          </label>
+        ))}
+      </fieldset>
+    </details>
+  );
+}
+
+/** Search and filters; every change rewrites the URL (plan: Filters live in the URL). */
+export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; accounts: { id: string; label: string }[] }) {
+  const router = useRouter();
+  const [q, setQ] = useState(filter.q);
+  const go = (patch: Partial<ActivityFilter>) => router.replace(filterHref(filter, patch), { scroll: false });
+
+  // Debounced search (250 ms), so each keystroke doesn't reload the page.
+  useEffect(() => {
+    if (q.trim() === filter.q) return;
+    const timer = window.setTimeout(() => router.replace(filterHref(filter, { q: q.trim() }), { scroll: false }), 250);
+    return () => window.clearTimeout(timer);
+  }, [q, filter, router]);
+
+  const accountSummary =
+    filter.accounts.length === 0 ? "All accounts" : filter.accounts.length === 1 ? accounts.find((a) => a.id === filter.accounts[0])?.label ?? "1 account" : `${filter.accounts.length} accounts`;
+  const categorySummary =
+    filter.categories.length === 0 ? "All categories" : filter.categories.length === 1 ? categoryLabel(filter.categories[0]) : `${filter.categories.length} categories`;
+  const flagCount = [filter.pending, filter.note, filter.ai].filter(Boolean).length;
+
+  return (
+    <div role="search" aria-label="Search and filter transactions" className="mt-6">
+      <label htmlFor="activity-search" className="sr-only">
+        Search merchants, notes and amounts
+      </label>
+      <input
+        id="activity-search"
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Search merchants, notes, amounts"
+        className="min-h-11 w-full rounded-[10px] border border-button-edge bg-raised px-3 text-body"
+      />
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <MultiSelect
+          label="Accounts"
+          summary={accountSummary}
+          options={accounts.map((a) => ({ value: a.id, label: a.label }))}
+          selected={filter.accounts}
+          onChange={(values) => go({ accounts: values })}
+        />
+        <MultiSelect
+          label="Categories"
+          summary={categorySummary}
+          options={PFC_PRIMARIES.map((c) => ({ value: c, label: categoryLabel(c) }))}
+          selected={filter.categories}
+          onChange={(values) => go({ categories: values })}
+        />
+        <label className="sr-only" htmlFor="activity-range">
+          Dates
+        </label>
+        <select id="activity-range" value={filter.range} onChange={(e) => go({ range: e.target.value as Range })} className={control}>
+          {RANGES.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <MultiSelect
+          label="More filters"
+          summary={flagCount ? `${flagCount} more filter${flagCount === 1 ? "" : "s"}` : "More filters"}
+          options={[
+            { value: "pending", label: "Pending" },
+            { value: "note", label: "Has a note" },
+            { value: "ai", label: "AI-categorized" },
+          ]}
+          selected={[filter.pending && "pending", filter.note && "note", filter.ai && "ai"].filter((v): v is string => Boolean(v))}
+          onChange={(values) => go({ pending: values.includes("pending"), note: values.includes("note"), ai: values.includes("ai") })}
+        />
+        <button
+          type="button"
+          aria-pressed={filter.transfers === "shown"}
+          onClick={() => go({ transfers: filter.transfers === "shown" ? "hidden" : "shown" })}
+          className={control}
+        >
+          Transfers: {filter.transfers}
+        </button>
+        {isFiltered(filter) && (
+          <Link href="/activity" className="inline-flex min-h-11 items-center px-2 text-secondary font-medium text-intaglio">
+            Clear filters
+          </Link>
+        )}
+      </div>
+      {filter.range === "custom" && (
+        <div className="mt-3 flex flex-wrap gap-3">
+          <label className="text-secondary">
+            From
+            <input type="date" defaultValue={filter.from ?? ""} onChange={(e) => go({ from: e.target.value || null })} className={`${control} ml-2`} />
+          </label>
+          <label className="text-secondary">
+            To
+            <input type="date" defaultValue={filter.to ?? ""} onChange={(e) => go({ to: e.target.value || null })} className={`${control} ml-2`} />
+          </label>
+        </div>
+      )}
+      {filter.merchant && (
+        <p className="mt-3 text-secondary text-ink-soft">
+          Showing one merchant.{" "}
+          <Link href={filterHref(filter, { merchant: null })} className="font-medium text-intaglio underline underline-offset-4">
+            Show all merchants
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+}

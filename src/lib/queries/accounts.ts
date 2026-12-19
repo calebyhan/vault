@@ -1,5 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { displayBalanceCents } from "@/lib/finance/accounts";
+import { toCents } from "@/lib/finance/money";
+import type { SnapshotPoint } from "@/lib/finance/net-worth";
+import { addDateKeyDays, safeTimeZone, zonedDateKey } from "@/lib/time-zone";
+import { buildAccountsFinance, type AccountsFinance } from "@/lib/views/accounts-finance";
+import { loadFinance } from "./finance";
 import { syncedLabel } from "@/lib/format/synced";
 import { slotDecision, type SlotDecision } from "@/lib/plaid/item-guard";
 
@@ -105,4 +110,28 @@ export async function getAccountsView(supabase: SupabaseClient, nowMs: number): 
       };
     }),
   };
+}
+
+/** Net worth and card status for the Accounts tab, read with the user's own client (RLS). */
+export async function getAccountsFinance(db: SupabaseClient, userId: string, now: Date): Promise<AccountsFinance> {
+  const data = await loadFinance(db, userId, now);
+  const today = zonedDateKey(now, safeTimeZone(data.settings.timeZone, "America/New_York"));
+  // 45 days covers the 30-day comparison even if the daily job missed a few runs.
+  const [recent, first] = await Promise.all([
+    db
+      .from("balance_snapshots")
+      .select("account_id, snapshot_date, current_balance, available_balance")
+      .eq("user_id", userId)
+      .gte("snapshot_date", addDateKeyDays(today, -45))
+      .lte("snapshot_date", addDateKeyDays(today, -30)),
+    db.from("balance_snapshots").select("account_id, snapshot_date, current_balance, available_balance").eq("user_id", userId).order("snapshot_date").limit(1),
+  ]);
+  if (recent.error || first.error) throw new Error(`Couldn't load balance history: ${(recent.error ?? first.error)!.message}`);
+  const points: SnapshotPoint[] = [...(recent.data ?? []), ...(first.data ?? [])].map((r) => ({
+    accountId: String(r.account_id),
+    date: String(r.snapshot_date),
+    currentCents: toCents(r.current_balance as number | null),
+    availableCents: toCents(r.available_balance as number | null),
+  }));
+  return buildAccountsFinance(data, points, now);
 }

@@ -9,7 +9,7 @@ test.describe("app shell", () => {
   });
 
   for (const [path, heading] of [
-    ["/home", "Link your first bank"],
+    ["/home", "Home"],
     ["/activity", "Activity"],
     ["/recurring", "Recurring"],
     ["/accounts", "Accounts"],
