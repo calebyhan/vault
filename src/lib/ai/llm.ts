@@ -12,7 +12,8 @@ export type LlmConfig = { baseUrl: string; apiKey: string; model: string; fallba
 
 export type ChatResult = { text: string; model: string; promptTokens: number | null; completionTokens: number | null };
 
-export type ChatOptions = { fetchImpl?: typeof fetch; maxTokens?: number; temperature?: number };
+/** responseFormat: OpenAI-style `response_format`, e.g. a strict json_schema (Groq supports it on gpt-oss). */
+export type ChatOptions = { fetchImpl?: typeof fetch; maxTokens?: number; temperature?: number; responseFormat?: unknown };
 
 export class LlmError extends Error {
   constructor(
@@ -29,9 +30,10 @@ export class LlmError extends Error {
 const isGptOss = (model: string) => model.startsWith("openai/gpt-oss");
 
 export async function chat(messages: ChatMessage[], model: string, config: LlmConfig, options: ChatOptions = {}): Promise<ChatResult> {
-  const { fetchImpl = fetch, maxTokens, temperature = DEFAULT_TEMPERATURE } = options;
+  const { fetchImpl = fetch, maxTokens, temperature = DEFAULT_TEMPERATURE, responseFormat } = options;
   const body: Record<string, unknown> = { model, messages, temperature };
   if (maxTokens !== undefined) body.max_completion_tokens = maxTokens;
+  if (responseFormat !== undefined) body.response_format = responseFormat;
   if (isGptOss(model)) {
     body.reasoning_effort = "low";
     body.include_reasoning = false;

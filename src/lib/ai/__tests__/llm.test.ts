@@ -41,6 +41,13 @@ describe("chat", () => {
     expect(body).not.toHaveProperty("include_reasoning");
   });
 
+  it("passes a structured-output format and temperature through", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(reply("{}"));
+    const responseFormat = { type: "json_schema", json_schema: { name: "x", strict: true, schema: { type: "object" } } };
+    await chat(MESSAGES, CONFIG.model, CONFIG, { fetchImpl, responseFormat, temperature: 0 });
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toMatchObject({ response_format: responseFormat, temperature: 0 });
+  });
+
   it("trims the text", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(reply("  Hello.\n"));
     expect((await chat(MESSAGES, CONFIG.model, CONFIG, { fetchImpl })).text).toBe("Hello.");

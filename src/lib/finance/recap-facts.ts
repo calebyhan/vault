@@ -82,6 +82,11 @@ const P2P: [RegExp, string][] = [
   [/paypal/i, "PayPal"],
 ];
 
+/** "Zelle", "Venmo"…: the person-to-person service a text mentions, or null. Their payees are people. */
+export function personToPersonService(text: string): string | null {
+  return P2P.find(([re]) => re.test(text))?.[1] ?? null;
+}
+
 function titleCase(text: string): string {
   return text.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }

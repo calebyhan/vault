@@ -1,7 +1,8 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { isCronAuthorized } from "@/lib/cron/auth";
-import { configuredRecapLlm } from "@/lib/ai/configured";
 import { alertPushesEnabled, getCronSecret, isProductionRuntime, recapPushesEnabled } from "@/lib/env";
+import { loggedCategorizeLlm, loggedRecapLlm } from "@/lib/jobs/ai-usage";
+import { runCategorization } from "@/lib/jobs/categorize";
 import { runNotifications } from "@/lib/jobs/notifications";
 import { runRecaps } from "@/lib/jobs/recap";
 import { runSnapshot } from "@/lib/jobs/snapshot";
@@ -20,7 +21,8 @@ type JobResult = { status: number; body: Record<string, unknown> };
 const WEEK = /^\d{4}-\d{2}-\d{2}$/;
 
 const JOBS: Record<string, (request: NextRequest) => Promise<JobResult>> = {
-  // Every 15 minutes: record and deliver alerts (M3), then check for a due weekly recap (M4).
+  // Every 15 minutes: record and deliver alerts (M3), then write a due weekly recap and categorize
+  // one batch of unsure merchants (M4).
   // Its queries also keep the free Supabase project from pausing.
   notifications: async () => {
     try {
@@ -31,14 +33,22 @@ const JOBS: Record<string, (request: NextRequest) => Promise<JobResult>> = {
         pushAlerts: alertPushesEnabled(),
         pushRecaps: recapPushesEnabled(),
       });
-      // A model call can outlast what a cron service waits, so the recap runs after the response;
-      // its push goes out with the next tick's delivery.
+      // Model calls can outlast what a cron service waits, so they run after the response; the
+      // recap's push goes out with the next tick's delivery. The recap goes first: it gets the
+      // per-minute token budget before categorization.
       after(async () => {
+        const db = createAdminClient();
         try {
-          const recaps = await runRecaps({ db: createAdminClient(), now: () => new Date(), llm: configuredRecapLlm() });
+          const recaps = await runRecaps({ db, now: () => new Date(), llm: loggedRecapLlm(db) });
           if (recaps.length > 0) console.log("[cron] recap", recaps.map(({ weekStart, status, source, failure }) => ({ weekStart, status, source, failure })));
         } catch (err) {
           console.error("[cron] recap failed", { message: err instanceof Error ? err.message : String(err) });
+        }
+        try {
+          const categorized = await runCategorization({ db, now: () => new Date(), llm: loggedCategorizeLlm(db) });
+          if (categorized.asked > 0 || (categorized.failure && categorized.failure !== "no model configured")) console.log("[cron] categorize", categorized);
+        } catch (err) {
+          console.error("[cron] categorize failed", { message: err instanceof Error ? err.message : String(err) });
         }
       });
       return { status: 200, body: { ...result } };
@@ -74,7 +84,8 @@ const JOBS: Record<string, (request: NextRequest) => Promise<JobResult>> = {
       return { status: 400, body: { error: "week must be a Monday, as YYYY-MM-DD" } };
     }
     try {
-      const recaps = await runRecaps({ db: createAdminClient(), now: () => new Date(), llm: configuredRecapLlm() }, { weekStart: week });
+      const db = createAdminClient();
+      const recaps = await runRecaps({ db, now: () => new Date(), llm: loggedRecapLlm(db) }, { weekStart: week });
       return { status: 200, body: { recaps: recaps.map(({ weekStart, status, source, failure }) => ({ weekStart, status, source, failure })) } };
     } catch (err) {
       console.error("[cron] manual recap failed", { message: err instanceof Error ? err.message : String(err) });
