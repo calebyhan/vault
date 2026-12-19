@@ -22,6 +22,7 @@ function MultiSelect({ label, summary, options, selected, onChange }: {
   selected: string[];
   onChange: (values: string[]) => void;
 }) {
+  const picked = new Set(selected);
   return (
     <details className="relative">
       <summary className={`${control} cursor-pointer list-none`} aria-label={`${label}: ${summary}`}>
@@ -34,7 +35,7 @@ function MultiSelect({ label, summary, options, selected, onChange }: {
             <input
               type="checkbox"
               className="h-5 w-5 accent-intaglio"
-              checked={selected.includes(o.value)}
+              checked={picked.has(o.value)}
               onChange={(e) => onChange(e.target.checked ? [...selected, o.value] : selected.filter((v) => v !== o.value))}
             />
             <span className="text-condensed">{o.label}</span>
@@ -45,10 +46,28 @@ function MultiSelect({ label, summary, options, selected, onChange }: {
   );
 }
 
+function accountSummaryOf(filter: ActivityFilter, accounts: { id: string; label: string }[]) {
+  if (filter.accounts.length === 0) return "All accounts";
+  if (filter.accounts.length > 1) return `${filter.accounts.length} accounts`;
+  return accounts.find((a) => a.id === filter.accounts[0])?.label ?? "1 account";
+}
+
+function categorySummaryOf(filter: ActivityFilter) {
+  if (filter.categories.length === 0) return "All categories";
+  if (filter.categories.length > 1) return `${filter.categories.length} categories`;
+  return categoryLabel(filter.categories[0]);
+}
+
 /** Search and filters; every change rewrites the URL (plan: Filters live in the URL). */
 export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; accounts: { id: string; label: string }[] }) {
   const router = useRouter();
   const [q, setQ] = useState(filter.q);
+  // The URL can change under the input (Clear filters, back button): follow it, unless it is just echoing what was typed.
+  const [seenQ, setSeenQ] = useState(filter.q);
+  if (filter.q !== seenQ) {
+    setSeenQ(filter.q);
+    if (filter.q !== q.trim()) setQ(filter.q);
+  }
   const go = (patch: Partial<ActivityFilter>) => router.replace(filterHref(filter, patch), { scroll: false });
 
   // Debounced search (250 ms), so each keystroke doesn't reload the page.
@@ -58,10 +77,8 @@ export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; 
     return () => window.clearTimeout(timer);
   }, [q, filter, router]);
 
-  const accountSummary =
-    filter.accounts.length === 0 ? "All accounts" : filter.accounts.length === 1 ? accounts.find((a) => a.id === filter.accounts[0])?.label ?? "1 account" : `${filter.accounts.length} accounts`;
-  const categorySummary =
-    filter.categories.length === 0 ? "All categories" : filter.categories.length === 1 ? categoryLabel(filter.categories[0]) : `${filter.categories.length} categories`;
+  const accountSummary = accountSummaryOf(filter, accounts);
+  const categorySummary = categorySummaryOf(filter);
   const flagCount = [filter.pending, filter.note, filter.ai].filter(Boolean).length;
 
   return (

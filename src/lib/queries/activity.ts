@@ -85,7 +85,8 @@ export async function getActivityPage(
   const today = zonedDateKey(now, safeTimeZone((settings?.time_zone as string | null) ?? null, "America/New_York"));
   const accounts = await loadAccounts(db, userId);
   const live = accounts.map((a) => a.id);
-  const accountIds = filter.accounts.length ? filter.accounts.filter((id) => live.includes(id)) : live;
+  const liveSet = new Set(live);
+  const accountIds = filter.accounts.length ? filter.accounts.filter((id) => liveSet.has(id)) : live;
   const labels = new Map(accounts.map((a) => [a.id, [shortInstitution(a.institution), a.name, a.mask].filter(Boolean).join(" ")]));
   const accountList = accounts.map((a) => ({ id: a.id, label: labels.get(a.id)! }));
   if (accountIds.length === 0) return { days: [], nextCursor: null, summary: null, accounts: accountList };

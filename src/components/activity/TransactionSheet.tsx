@@ -26,6 +26,90 @@ type RulePrompt = { category: string; similar: string[] | null; chosen: string[]
 
 let toastSeq = 0;
 
+/** Whether a transaction counts as spending (outflow) or income (inflow). */
+function CountsAs({ outflow, countsNow, onChange }: { outflow: boolean; countsNow: boolean; onChange: (value: boolean) => void }) {
+  const options = [
+    { label: outflow ? "Spending" : "Income", value: true },
+    { label: outflow ? "Not spending" : "Not income", value: false },
+  ];
+  return (
+    <fieldset className="mt-4">
+      <legend className="text-body">Counts as</legend>
+      <div className="mt-1 flex flex-wrap gap-x-6">
+        {options.map((option) => (
+          <label key={option.label} className="flex min-h-11 items-center gap-2 text-body">
+            <input
+              type="radio"
+              name="counts-as"
+              className="h-5 w-5 accent-intaglio"
+              checked={option.value === countsNow}
+              onChange={() => onChange(option.value)}
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** "Use this category for every <merchant> charge?" and its similar-merchant checklist. */
+function RulePanel({
+  prompt,
+  merchant,
+  busy,
+  onChange,
+  onWantAll,
+  onApply,
+}: {
+  prompt: RulePrompt;
+  merchant: string;
+  busy: boolean;
+  onChange: (p: RulePrompt | null) => void;
+  onWantAll: () => void;
+  onApply: (chosen: string[]) => void;
+}) {
+  const { similar, chosen } = prompt;
+  const picked = new Set(chosen);
+  return (
+    <div className="mt-3 rounded-xl border border-rule p-3">
+      <p className="text-body">
+        Use {categoryLabel(prompt.category)} for every {merchant} charge?
+      </p>
+      {similar === null ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" className={button} onClick={() => onChange(null)}>
+            Just this one
+          </button>
+          <button type="button" className={button} disabled={busy} onClick={onWantAll}>
+            All {merchant}
+          </button>
+        </div>
+      ) : (
+        <fieldset className="mt-2">
+          <legend className="text-secondary text-ink-soft">
+            Also {similar.length} similar merchant{similar.length === 1 ? "" : "s"}
+          </legend>
+          {similar.map((key) => (
+            <label key={key} className="flex min-h-11 items-center gap-3 text-body">
+              <input
+                type="checkbox"
+                className="h-5 w-5 accent-intaglio"
+                checked={picked.has(key)}
+                onChange={(e) => onChange({ ...prompt, chosen: e.target.checked ? [...chosen, key] : chosen.filter((k) => k !== key) })}
+              />
+              <span className="text-condensed">{key}</span>
+            </label>
+          ))}
+          <button type="button" className={`${button} mt-2`} disabled={busy} onClick={() => onApply(chosen)}>
+            Apply to {1 + chosen.length} merchant{chosen.length === 0 ? "" : "s"}
+          </button>
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
 /** The transaction sheet (plan: Activity → Transaction sheet). Every edit saves at once, with Undo. */
 export function TransactionSheet({
   id,
@@ -71,12 +155,19 @@ export function TransactionSheet({
     router.refresh();
   };
 
+  async function whileBusy<T>(run: () => Promise<T>): Promise<T> {
+    setBusy(true);
+    try {
+      return await run();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function changeCategory(category: string) {
     if (!tx || category === tx.category) return;
     const previousOverride = tx.categorySource === "Changed by you" ? tx.category : null;
-    setBusy(true);
-    const ok = (await setCategory(tx.id, category)).ok;
-    setBusy(false);
+    const ok = await whileBusy(async () => (await setCategory(tx.id, category)).ok);
     if (!ok) return toast("Couldn’t change the category. Try again.");
     await refresh();
     toast("Category changed.", async () => {
@@ -95,9 +186,7 @@ export function TransactionSheet({
   }
 
   async function applyAll(keys: string[], category: string) {
-    setBusy(true);
-    const result = await applyRule(keys, category);
-    setBusy(false);
+    const result = await whileBusy(() => applyRule(keys, category));
     setPrompt(null);
     if (!result.ok) return toast("Couldn’t save the rule. Try again.");
     await refresh();
@@ -203,43 +292,14 @@ export function TransactionSheet({
           </div>
 
           {prompt && tx.merchantKey && (
-            <div className="mt-3 rounded-xl border border-rule p-3">
-              <p className="text-body">
-                Use {categoryLabel(prompt.category)} for every {tx.merchant} charge?
-              </p>
-              {prompt.similar === null ? (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" className={button} onClick={() => setPrompt(null)}>
-                    Just this one
-                  </button>
-                  <button type="button" className={button} disabled={busy} onClick={wantAll}>
-                    All {tx.merchant}
-                  </button>
-                </div>
-              ) : (
-                <fieldset className="mt-2">
-                  <legend className="text-secondary text-ink-soft">
-                    Also {prompt.similar.length} similar merchant{prompt.similar.length === 1 ? "" : "s"}
-                  </legend>
-                  {prompt.similar.map((key) => (
-                    <label key={key} className="flex min-h-11 items-center gap-3 text-body">
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5 accent-intaglio"
-                        checked={prompt.chosen.includes(key)}
-                        onChange={(e) =>
-                          setPrompt({ ...prompt, chosen: e.target.checked ? [...prompt.chosen, key] : prompt.chosen.filter((k) => k !== key) })
-                        }
-                      />
-                      <span className="text-condensed">{key}</span>
-                    </label>
-                  ))}
-                  <button type="button" className={`${button} mt-2`} disabled={busy} onClick={() => applyAll([tx.merchantKey!, ...prompt.chosen], prompt.category)}>
-                    Apply to {1 + prompt.chosen.length} merchant{prompt.chosen.length === 0 ? "" : "s"}
-                  </button>
-                </fieldset>
-              )}
-            </div>
+            <RulePanel
+              prompt={prompt}
+              merchant={tx.merchant}
+              busy={busy}
+              onChange={setPrompt}
+              onWantAll={wantAll}
+              onApply={(chosen) => applyAll([tx.merchantKey!, ...chosen], prompt.category)}
+            />
           )}
 
           <div className="mt-5">
@@ -258,26 +318,7 @@ export function TransactionSheet({
             />
           </div>
 
-          <fieldset className="mt-4">
-            <legend className="text-body">Counts as</legend>
-            <div className="mt-1 flex flex-wrap gap-x-6">
-              {[
-                { label: outflow ? "Spending" : "Income", value: true, checked: countsNow },
-                { label: outflow ? "Not spending" : "Not income", value: false, checked: !countsNow },
-              ].map((option) => (
-                <label key={option.label} className="flex min-h-11 items-center gap-2 text-body">
-                  <input
-                    type="radio"
-                    name="counts-as"
-                    className="h-5 w-5 accent-intaglio"
-                    checked={option.checked}
-                    onChange={() => countsAs(countsField, option.value)}
-                  />
-                  {option.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <CountsAs outflow={outflow} countsNow={countsNow} onChange={(value) => countsAs(countsField, value)} />
 
           {tx.bankDescription && (
             <p className="mt-4 text-secondary text-ink-soft">
