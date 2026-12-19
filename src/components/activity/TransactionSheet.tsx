@@ -1,0 +1,301 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import {
+  applyRule,
+  getTransaction,
+  restoreRules,
+  setCategory,
+  setCountsAs,
+  setNote,
+  similarTo,
+  type TxDetail,
+} from "@/app/(tabs)/activity/actions";
+import { categoryLabel, PFC_PRIMARIES } from "@/lib/activity/categories";
+import type { TxKind } from "@/lib/finance/classify";
+import { filterHref, parseActivityParams } from "@/lib/activity/params";
+import { formatCents } from "@/lib/finance/money";
+import { weekdayDate } from "@/lib/format/date-key";
+import type { Toast } from "./UndoToast";
+
+const button = "inline-flex min-h-11 items-center justify-center rounded-[10px] border border-button-edge bg-raised px-4 text-secondary font-medium disabled:opacity-60";
+
+type RulePrompt = { category: string; similar: string[] | null; chosen: string[] };
+
+let toastSeq = 0;
+
+/** The transaction sheet (plan: Activity → Transaction sheet). Every edit saves at once, with Undo. */
+export function TransactionSheet({
+  id,
+  kind,
+  onClose,
+  onToast,
+  children,
+}: {
+  id: string;
+  kind: TxKind;
+  onClose: () => void;
+  onToast: (t: Toast) => void;
+  /** The undo toast, rendered inside the modal so it isn't inert. */
+  children?: React.ReactNode;
+}) {
+  const router = useRouter();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [tx, setTx] = useState<TxDetail | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [prompt, setPrompt] = useState<RulePrompt | null>(null);
+  const [note, setNoteText] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    ref.current?.showModal();
+    let live = true;
+    getTransaction(id).then((detail) => {
+      if (!live) return;
+      if (detail) {
+        setTx(detail);
+        setNoteText(detail.note);
+      } else setFailed(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  const toast = (text: string, undo?: () => Promise<boolean>) => onToast({ id: ++toastSeq, text, undo });
+  const refresh = async () => {
+    const fresh = await getTransaction(id);
+    if (fresh) setTx(fresh);
+    router.refresh();
+  };
+
+  async function changeCategory(category: string) {
+    if (!tx || category === tx.category) return;
+    const previousOverride = tx.categorySource === "Changed by you" ? tx.category : null;
+    setBusy(true);
+    const ok = (await setCategory(tx.id, category)).ok;
+    setBusy(false);
+    if (!ok) return toast("Couldn’t change the category. Try again.");
+    await refresh();
+    toast("Category changed.", async () => {
+      const undone = (await setCategory(tx.id, previousOverride)).ok;
+      if (undone) await refresh();
+      return undone;
+    });
+    if (tx.merchantKey) setPrompt({ category, similar: null, chosen: [] });
+  }
+
+  async function wantAll() {
+    if (!tx?.merchantKey || !prompt) return;
+    const similar = await similarTo(tx.merchantKey);
+    if (similar.length === 0) return applyAll([tx.merchantKey], prompt.category);
+    setPrompt({ ...prompt, similar });
+  }
+
+  async function applyAll(keys: string[], category: string) {
+    setBusy(true);
+    const result = await applyRule(keys, category);
+    setBusy(false);
+    setPrompt(null);
+    if (!result.ok) return toast("Couldn’t save the rule. Try again.");
+    await refresh();
+    toast(`${categoryLabel(category)} for ${keys.length === 1 ? `every ${tx!.merchant} charge` : `${keys.length} merchants`}.`, async () => {
+      const undone = (await restoreRules(result.previous)).ok;
+      if (undone) await refresh();
+      return undone;
+    });
+  }
+
+  async function saveNote() {
+    if (!tx || note.trim() === tx.note.trim()) return;
+    const before = tx.note;
+    const ok = (await setNote(tx.id, note)).ok;
+    if (!ok) return toast("Couldn’t save the note. Try again.");
+    await refresh();
+    toast("Note saved.", async () => {
+      const undone = (await setNote(tx.id, before)).ok;
+      if (undone) {
+        setNoteText(before);
+        await refresh();
+      }
+      return undone;
+    });
+  }
+
+  async function countsAs(field: "spending" | "income", value: boolean | null) {
+    if (!tx) return;
+    const before = field === "spending" ? tx.spendingOverride : tx.incomeOverride;
+    const ok = (await setCountsAs(tx.id, field, value)).ok;
+    if (!ok) return toast("Couldn’t save that. Try again.");
+    await refresh();
+    toast(value === false ? `Not counted as ${field}.` : `Counted as ${field}.`, async () => {
+      const undone = (await setCountsAs(tx.id, field, before)).ok;
+      if (undone) await refresh();
+      return undone;
+    });
+  }
+
+  const close = () => {
+    ref.current?.close();
+    onClose();
+  };
+  const outflow = (tx?.amountCents ?? 0) > 0;
+  const countsField = outflow ? "spending" : "income";
+  const override = outflow ? tx?.spendingOverride : tx?.incomeOverride;
+  // With no override, show how it counts today (a move between my own accounts isn't income).
+  const countsNow = override ?? (outflow ? kind === "spending" : kind === "income");
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      aria-labelledby="tx-sheet-title"
+      className="sheet m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-rule bg-raised p-6 text-ink backdrop:bg-ink/30 sm:m-auto sm:max-w-md sm:rounded-2xl"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <h2 id="tx-sheet-title" className="text-condensed text-section font-semibold">
+          {tx?.merchant ?? (failed ? "Transaction" : "Loading…")}
+        </h2>
+        <button type="button" onClick={close} className="inline-flex min-h-11 items-center text-secondary font-medium text-intaglio">
+          Close
+        </button>
+      </div>
+      {failed && <p className="mt-2 text-body text-alert">Couldn’t load this transaction.</p>}
+      {tx && (
+        <div className="mt-2">
+          <p className="text-wide text-[2rem] font-[760] leading-tight tabular-nums">
+            {outflow ? "" : "+"}
+            {formatCents(Math.abs(tx.amountCents), { dollars: true })}
+          </p>
+          <p className="text-secondary text-ink-soft">
+            {weekdayDate(tx.date)}
+            {tx.authorizedDate && tx.authorizedDate !== tx.date ? `, authorized ${weekdayDate(tx.authorizedDate)}` : ""}
+          </p>
+          <p className="text-secondary text-ink-soft">
+            {tx.account}
+            {tx.pending ? ", pending" : ""}
+          </p>
+
+          <div className="mt-5">
+            <label htmlFor="tx-category" className="text-body">
+              Category
+            </label>
+            <select
+              id="tx-category"
+              value={tx.category ?? ""}
+              disabled={busy}
+              onChange={(e) => changeCategory(e.target.value)}
+              aria-describedby="tx-category-source"
+              className="mt-1 min-h-11 w-full rounded-[10px] border border-button-edge bg-raised px-3 text-body"
+            >
+              {tx.category === null && <option value="">Uncategorized</option>}
+              {PFC_PRIMARIES.map((c) => (
+                <option key={c} value={c}>
+                  {categoryLabel(c)}
+                </option>
+              ))}
+            </select>
+            <p id="tx-category-source" className="text-secondary text-ink-soft">
+              {tx.categorySource}
+            </p>
+          </div>
+
+          {prompt && tx.merchantKey && (
+            <div className="mt-3 rounded-xl border border-rule p-3">
+              <p className="text-body">
+                Use {categoryLabel(prompt.category)} for every {tx.merchant} charge?
+              </p>
+              {prompt.similar === null ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" className={button} onClick={() => setPrompt(null)}>
+                    Just this one
+                  </button>
+                  <button type="button" className={button} disabled={busy} onClick={wantAll}>
+                    All {tx.merchant}
+                  </button>
+                </div>
+              ) : (
+                <fieldset className="mt-2">
+                  <legend className="text-secondary text-ink-soft">
+                    Also {prompt.similar.length} similar merchant{prompt.similar.length === 1 ? "" : "s"}
+                  </legend>
+                  {prompt.similar.map((key) => (
+                    <label key={key} className="flex min-h-11 items-center gap-3 text-body">
+                      <input
+                        type="checkbox"
+                        className="h-5 w-5 accent-intaglio"
+                        checked={prompt.chosen.includes(key)}
+                        onChange={(e) =>
+                          setPrompt({ ...prompt, chosen: e.target.checked ? [...prompt.chosen, key] : prompt.chosen.filter((k) => k !== key) })
+                        }
+                      />
+                      <span className="text-condensed">{key}</span>
+                    </label>
+                  ))}
+                  <button type="button" className={`${button} mt-2`} disabled={busy} onClick={() => applyAll([tx.merchantKey!, ...prompt.chosen], prompt.category)}>
+                    Apply to {1 + prompt.chosen.length} merchant{prompt.chosen.length === 0 ? "" : "s"}
+                  </button>
+                </fieldset>
+              )}
+            </div>
+          )}
+
+          <div className="mt-5">
+            <label htmlFor="tx-note" className="text-body">
+              Note
+            </label>
+            <textarea
+              id="tx-note"
+              value={note}
+              maxLength={500}
+              rows={2}
+              onChange={(e) => setNoteText(e.target.value)}
+              onBlur={saveNote}
+              placeholder="Add a note"
+              className="mt-1 w-full rounded-[10px] border border-button-edge bg-raised px-3 py-2 text-body"
+            />
+          </div>
+
+          <fieldset className="mt-4">
+            <legend className="text-body">Counts as</legend>
+            <div className="mt-1 flex flex-wrap gap-x-6">
+              {[
+                { label: outflow ? "Spending" : "Income", value: true, checked: countsNow },
+                { label: outflow ? "Not spending" : "Not income", value: false, checked: !countsNow },
+              ].map((option) => (
+                <label key={option.label} className="flex min-h-11 items-center gap-2 text-body">
+                  <input
+                    type="radio"
+                    name="counts-as"
+                    className="h-5 w-5 accent-intaglio"
+                    checked={option.checked}
+                    onChange={() => countsAs(countsField, option.value)}
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {tx.bankDescription && (
+            <p className="mt-4 text-secondary text-ink-soft">
+              Bank description <span className="text-condensed text-ink">{tx.bankDescription}</span>
+            </p>
+          )}
+          {tx.merchantKey && (
+            <Link
+              href={filterHref(parseActivityParams({}), { merchant: tx.merchantKey })}
+              onClick={close}
+              className="mt-4 inline-flex min-h-11 items-center text-body font-medium text-intaglio underline underline-offset-4"
+            >
+              See all {tx.merchant} charges
+            </Link>
+          )}
+        </div>
+      )}
+      {children}
+    </dialog>
+  );
+}

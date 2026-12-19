@@ -36,10 +36,10 @@ export type FinanceData = {
 
 const ACCOUNT_TYPES = new Set<AccountType>(["depository", "credit", "loan", "investment"]);
 const FREQUENCIES = new Set<Frequency>(["WEEKLY", "BIWEEKLY", "SEMI_MONTHLY", "MONTHLY", "ANNUALLY"]);
-const TX_COLUMNS =
+export const TX_COLUMNS =
   "id, plaid_transaction_id, pending_transaction_id, account_id, date, authorized_date, amount, pending, name, merchant_name, merchant_key, effective_category, income_override, spending_override, created_at";
 
-type Row = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 type Query = PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
 
 function must<T>(what: string, result: { data: T | null; error: { message: string } | null }): T {
@@ -48,7 +48,7 @@ function must<T>(what: string, result: { data: T | null; error: { message: strin
 }
 
 /** PostgREST caps a response at 1000 rows; page until a short page comes back. */
-async function fetchAll(what: string, page: (from: number, to: number) => Query): Promise<Row[]> {
+export async function fetchAll(what: string, page: (from: number, to: number) => Query): Promise<Row[]> {
   const rows: Row[] = [];
   for (let from = 0; ; from += PAGE) {
     const batch = must(what, await page(from, from + PAGE - 1));
@@ -60,9 +60,10 @@ async function fetchAll(what: string, page: (from: number, to: number) => Query)
 const cents = (v: unknown) => toCents(v as number | string | null);
 const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
 
-function toTx(r: Row): FinTx {
+/** Plaid ids by default (they tie rows to streams and pending→posted); Activity edits by database id. */
+export function toTx(r: Row, idFrom: "plaid" | "db" = "plaid"): FinTx {
   return {
-    id: String(r.plaid_transaction_id ?? r.id),
+    id: idFrom === "db" ? String(r.id) : String(r.plaid_transaction_id ?? r.id),
     accountId: String(r.account_id),
     date: String(r.date),
     authorizedDate: str(r.authorized_date),
@@ -196,7 +197,7 @@ export async function loadFinance(db: SupabaseClient, userId: string, now: Date)
       )
     )
   ).flat();
-  const txs = [...recent, ...older].filter((r) => accountIds.has(String(r.account_id))).map(toTx);
+  const txs = [...recent, ...older].filter((r) => accountIds.has(String(r.account_id))).map((r) => toTx(r));
 
   const liabilityRows = must(
     "liabilities",
