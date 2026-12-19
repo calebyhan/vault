@@ -10,6 +10,8 @@ export async function getHomeView(db: SupabaseClient, userId: string, now: Date)
       .from("alerts")
       .select("id, type, created_at, payload")
       .eq("user_id", userId)
+      // The recap has its own card; its alert row only carries the push.
+      .neq("type", "weekly_recap")
       .is("dismissed_at", null)
       .order("created_at", { ascending: false })
       .limit(20),

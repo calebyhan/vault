@@ -20,9 +20,26 @@ test.describe("cron routes", () => {
     expect(await response.json()).toMatchObject({ ok: true, job: "notifications" });
   });
 
-  test("unknown jobs are 404 and later-milestone jobs are 501", async ({ request }) => {
+  test("unknown jobs are 404", async ({ request }) => {
     expect((await request.get("/api/cron/nope", { headers: auth })).status()).toBe(404);
-    expect((await request.post("/api/cron/recap", { headers: auth })).status()).toBe(501);
+  });
+
+  test("a manual recap needs a Monday, writes that week from the template, and returns no text", async ({ request }) => {
+    expect((await request.post("/api/cron/recap", { headers: auth })).status()).toBe(400);
+    expect((await request.post("/api/cron/recap?week=2026-12-15", { headers: auth })).status()).toBe(400);
+
+    const today = new Date();
+    const monday = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - ((today.getUTCDay() + 6) % 7) - 7));
+    const week = monday.toISOString().slice(0, 10);
+    const response = await request.post(`/api/cron/recap?week=${week}`, { headers: auth });
+    expect(response.status()).toBe(200);
+    const json = await response.json();
+    expect(json.recaps).toContainEqual({ weekStart: week, status: "ready", source: "template", failure: "no model configured" });
+    expect(JSON.stringify(json)).not.toMatch(/You spent/);
+
+    const admin = createClient(E2E.supabaseUrl, E2E.secretKey, { auth: { persistSession: false } });
+    const { data } = await admin.from("ai_recaps").select("status, body").eq("user_id", E2E.allowedUser.id).eq("week_start", week).single();
+    expect(data).toMatchObject({ status: "ready", body: expect.stringMatching(/^You spent \$/) });
   });
 
   test("snapshot answers at once, then writes today's balances (even when a sync fails)", async ({ request }) => {

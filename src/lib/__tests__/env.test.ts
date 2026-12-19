@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getAllowedUserId, getPlaidEnv, getTokenEncryptionKey } from "../env";
+import { getAllowedUserId, getLlmConfig, getPlaidEnv, getTokenEncryptionKey } from "../env";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -82,5 +82,29 @@ describe("alertPushesEnabled", () => {
       else vi.stubEnv("ALERT_PUSHES", value);
       expect(alertPushesEnabled()).toBe(expected);
     }
+  });
+});
+
+describe("getLlmConfig", () => {
+  it("is null without an API key: the recap uses its template", () => {
+    vi.stubEnv("LLM_API_KEY", "");
+    expect(getLlmConfig()).toBeNull();
+  });
+
+  it("reads the provider, model and optional fallback model", () => {
+    vi.stubEnv("LLM_API_KEY", "k");
+    vi.stubEnv("LLM_BASE_URL", "https://api.groq.com/openai/v1/");
+    vi.stubEnv("LLM_MODEL", "openai/gpt-oss-120b");
+    vi.stubEnv("LLM_FALLBACK_MODEL", "");
+    expect(getLlmConfig()).toEqual({ baseUrl: "https://api.groq.com/openai/v1", apiKey: "k", model: "openai/gpt-oss-120b", fallbackModel: null });
+    vi.stubEnv("LLM_FALLBACK_MODEL", "openai/gpt-oss-20b");
+    expect(getLlmConfig()?.fallbackModel).toBe("openai/gpt-oss-20b");
+  });
+
+  it("refuses a key without a provider or model", () => {
+    vi.stubEnv("LLM_API_KEY", "k");
+    vi.stubEnv("LLM_BASE_URL", "");
+    vi.stubEnv("LLM_MODEL", "openai/gpt-oss-120b");
+    expect(() => getLlmConfig()).toThrow(/LLM_BASE_URL/);
   });
 });

@@ -1,3 +1,5 @@
+import type { LlmConfig } from "@/lib/ai/llm";
+
 function required(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -84,11 +86,17 @@ export function getTokenEncryptionKey(): Buffer {
   return key;
 }
 
-export function getLlmConfig() {
+/**
+ * The recap's model provider (OpenAI-compatible; Groq to start). Null without LLM_API_KEY, so the
+ * recap falls back to its template. LLM_FALLBACK_MODEL is tried once after a 429.
+ */
+export function getLlmConfig(): LlmConfig | null {
+  if (!process.env.LLM_API_KEY) return null;
   return {
     baseUrl: required("LLM_BASE_URL").replace(/\/$/, ""),
     apiKey: required("LLM_API_KEY"),
     model: required("LLM_MODEL"),
+    fallbackModel: process.env.LLM_FALLBACK_MODEL || null,
   };
 }
 
@@ -114,4 +122,9 @@ export function getCronSecret() {
  */
 export function alertPushesEnabled() {
   return process.env.ALERT_PUSHES === "on";
+}
+
+/** Weekly recap pushes. Off until 4 generated recaps have been read: set RECAP_PUSHES=on in Vercel then. */
+export function recapPushesEnabled() {
+  return process.env.RECAP_PUSHES === "on";
 }

@@ -2,20 +2,27 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ReconnectButton } from "@/components/accounts/AccountActions";
 import { AttentionList } from "@/components/home/AttentionList";
+import { RecapCard } from "@/components/home/RecapCard";
 import { SafeToSpendHero } from "@/components/home/SafeToSpendHero";
 import { Amount } from "@/components/money/Amount";
 import { weekdayDate } from "@/lib/format/date-key";
 import { getHomeView } from "@/lib/queries/home";
+import { getRecapCard } from "@/lib/queries/recap";
 import { getSession } from "@/lib/supabase/server";
 import type { HomeView, Status } from "@/lib/views/home";
+import type { RecapCard as RecapCardView } from "@/lib/views/recap";
 
 export const metadata: Metadata = { title: "Home – Vault" };
 export const dynamic = "force-dynamic";
+// Regenerate calls the model from a server action on this page.
+export const maxDuration = 60;
 
-async function loadView(): Promise<HomeView> {
+async function loadView(): Promise<{ view: HomeView; recap: RecapCardView | null }> {
   const { supabase, user } = await getSession();
-  if (!user) return { kind: "first-run" };
-  return getHomeView(supabase, user.id, new Date());
+  if (!user) return { view: { kind: "first-run" }, recap: null };
+  const now = new Date();
+  const [view, recap] = await Promise.all([getHomeView(supabase, user.id, now), getRecapCard(supabase, user.id, now)]);
+  return { view, recap };
 }
 
 function StatusLine({ status }: { status: Status }) {
@@ -52,7 +59,7 @@ function FirstRun() {
 }
 
 export default async function HomePage() {
-  const view = await loadView();
+  const { view, recap } = await loadView();
   if (view.kind === "first-run") return <FirstRun />;
 
   return (
@@ -113,6 +120,8 @@ export default async function HomePage() {
           </section>
         </>
       )}
+
+      {recap && <RecapCard card={recap} />}
     </div>
   );
 }

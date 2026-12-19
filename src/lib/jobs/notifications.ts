@@ -18,6 +18,8 @@ export type NotificationDeps = {
   now: () => Date;
   send: (userId: string, push: VaultPush) => Promise<SendResult>;
   pushAlerts: boolean;
+  /** Weekly recap pushes: off until 4 generated recaps have been read (plan: Gates). */
+  pushRecaps: boolean;
 };
 
 export type NotificationResult = { users: number; created: number; pushed: number };
@@ -27,7 +29,7 @@ function must<T>(what: string, result: { data: T | null; error: { message: strin
   return result.data as T;
 }
 
-export async function runNotifications({ db, now: clock, send, pushAlerts }: NotificationDeps): Promise<NotificationResult> {
+export async function runNotifications({ db, now: clock, send, pushAlerts, pushRecaps }: NotificationDeps): Promise<NotificationResult> {
   const now = clock();
   const owners = must("loading users", await db.from("plaid_items").select("user_id").neq("status", "revoked")) as { user_id: string }[];
   const users = [...new Set(owners.map((o) => o.user_id))];
@@ -73,7 +75,10 @@ export async function runNotifications({ db, now: clock, send, pushAlerts }: Not
         .order("created_at")
     ) as { id: string; type: AlertType; dedupe_key: string; payload: Record<string, unknown> }[];
 
-    const deliverable = waiting.filter((alert) => alert.type === "connection_broken" || (pushAlerts && !quiet));
+    const deliverable = waiting.filter((alert) => {
+      if (alert.type === "connection_broken") return true;
+      return !quiet && (alert.type === "weekly_recap" ? pushRecaps : pushAlerts);
+    });
     const results = await Promise.all(
       deliverable.map(async (alert) => {
         const result = await send(userId, {
