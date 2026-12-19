@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeClassifier } from "@/lib/finance/classify";
 import { collegeStudent, IDS } from "@/test/scenario";
 import { categoryLabel, PFC_PRIMARIES, sourceLabel } from "../categories";
-import { dateBounds, filterHref, isFiltered, parseActivityParams, searchClause } from "../params";
+import { dateBounds, filterHref, isFiltered, parseActivityParams, parseFocusParam, searchClause } from "../params";
 import { groupDays } from "../view";
 
 describe("activity filters in the URL", () => {
@@ -53,6 +53,24 @@ describe("activity filters in the URL", () => {
     const f = parseActivityParams({ cat: "TRAVEL" });
     expect(filterHref(f, { merchant: "doordash" })).toBe("/activity?cat=TRAVEL&merchant=doordash");
     expect(filterHref(f, { categories: [] })).toBe("/activity");
+  });
+});
+
+describe("the transaction an alert points at (?tx=)", () => {
+  it("reads a Plaid or database id, and nothing that isn't one", () => {
+    expect(parseFocusParam({ tx: "flight" })).toBe("flight");
+    expect(parseFocusParam({ tx: ["Ab3_x-9", "other"] })).toBe("Ab3_x-9");
+    expect(parseFocusParam({ tx: "11111111-1111-4111-8111-111111111111" })).toBe("11111111-1111-4111-8111-111111111111");
+    expect(parseFocusParam({})).toBeNull();
+    expect(parseFocusParam({ tx: "" })).toBeNull();
+    expect(parseFocusParam({ tx: "a,b" })).toBeNull();
+    expect(parseFocusParam({ tx: "x".repeat(129) })).toBeNull();
+  });
+
+  it("isn't a filter: it opens a sheet over whatever the list shows", () => {
+    const f = parseActivityParams({ tx: "flight" });
+    expect(isFiltered(f)).toBe(false);
+    expect(filterHref(f)).toBe("/activity");
   });
 });
 

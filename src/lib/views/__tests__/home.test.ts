@@ -156,4 +156,19 @@ describe("buildHome states", () => {
     const home = buildHome(data(), rows, s.now);
     expect(home.kind === "ready" && home.attention.map((a) => a.title)).toEqual(["Newer", "Older"]);
   });
+
+  it("links each alert to where it can be acted on, worked out from its payload (older rows included)", () => {
+    const rows = [
+      { id: "1", type: "large_charge", created_at: "2026-12-18T10:00:00Z", payload: { title: "$310.00 at Skyward Air", body: "b", url: "/home", transactionId: "flight" } },
+      { id: "2", type: "statement_due", created_at: "2026-12-17T10:00:00Z", payload: { title: "Gold 1004", body: "c", accountId: "acct-amex" } },
+      { id: "3", type: "mystery", created_at: "2026-12-16T10:00:00Z", payload: { title: "Unknown", body: "" } },
+    ];
+    const home = buildHome(data(), rows, s.now);
+    expect(home.kind === "ready" && home.attention.map((a) => a.href)).toEqual([
+      "/activity?tx=flight",
+      "/accounts?account=acct-amex",
+      // Home linking to Home would be a dead end, so that row has no link.
+      null,
+    ]);
+  });
 });

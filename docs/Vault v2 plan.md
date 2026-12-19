@@ -1144,6 +1144,34 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
   - **Categories:** Dining, Groceries and Gas keep their PFC detailed category for the later reward mapping, and get `pfc_confidence` MEDIUM. v1's "Other" comes in uncategorized with UNKNOWN confidence, so AI categorization picks it up.
   - **How it ran:** locally, against production, with the service-role key taken from the logged-in Supabase CLI inside the one command, never printed or written down. `vercel env pull` was not used: it would bring the Production Plaid keys onto the machine. The report prints counts, date ranges and account names only.
 
+**M5: Daily-use polish (started Dec 19, 2026).** The MVP works on real data. The biggest gaps now are in the screens I use every day, not missing features, so M5 comes before anything from Later ideas. It was found by reading the built UI against how I actually reach the app, which is mostly through a push.
+- **Alerts lead somewhere.** Every alert used to open `/home`, and Needs attention offered only Dismiss, so I couldn't act on what an alert was about. Each alert type gets a destination where I can act:
+  - large charge → that transaction's sheet (`/activity?tx=…`);
+  - possible duplicate → Activity filtered to that merchant over the two days, so both charges sit side by side;
+  - statement due and high utilization → that card's account sheet (`/accounts?account=…`);
+  - price increase → its row on Recurring;
+  - connection broken → Accounts.
+  
+  The destination is worked out from the alert's type and payload, both for the push and for the inbox row, so alerts recorded before M5 get links too. A Needs attention row opens its destination; Dismiss stays separate.
+
+  *Built (Dec 19, 2026):*
+  - `alertHref(type, payload)` in `lib/notifications/alert-links.ts` is the one rule. `findAlerts` sets each alert's `url` from it. The notifications tick works it out again when it pushes a held alert, rather than reading the stored `url`. Home's inbox uses it for each row's link and leaves a row unlinked when the answer would be Home itself.
+  - **`?tx=` takes the alert's key, not a database id.** Alerts key a charge by its Plaid id, or by the pending id it replaced once it posts. Activity matches the key against `plaid_transaction_id` or `pending_transaction_id`, so a link from a pending-charge push still opens the posted charge. The key is limited to letters, digits, `-` and `_` because it goes into a PostgREST `or` filter. If the charge is gone, Activity says so instead of opening an empty sheet.
+  - **The sheet gets its kind on the server.** A deep-linked charge may not be on the first page, so its spending/income kind is classified with the same transfer context the list uses.
+  - **Possible-duplicate payloads now carry `merchantKey`, `from` and `to`.** One recorded before M5 has only the two ids, so its link opens the later charge.
+  - **Closing a deep-linked sheet drops the param** (`?tx=`, `?account=`), so Back and reload don't open it again.
+  - Recurring rows have `id="stream-…"` and are marked while targeted.
+- **Loading and error states.** Every tab is rendered on the server per request and had no `loading.tsx` or `error.tsx`. On a phone, switching tabs showed nothing while the queries ran, and a failed query showed Next's default error page. Add ledger-styled skeletons for each tab and an error boundary with Try again.
+- **Sync from Home.** Sync now lived only on Accounts. Make Home's “Synced 12 min ago” line the control.
+- **Show when a bank's access is about to expire.** `plaid_items.consent_expires_at` is saved from `PENDING_EXPIRATION` but nothing showed it. Show “Chase access ends Mar 3 · Renew” on Home's status line and on Accounts before it lapses, not after it breaks.
+- **Small fixes:** remember the recap's Hide state; Activity loads more on scroll as specced (the button stays as the fallback); the M1-era comment on the Accounts page; Settings' Gate B wording now that alert pushes are on.
+- **Not UX:**
+  - **Missed jobs alert.** Snapshot, recap and categorization failures only reach the Vercel function log. The daily snapshot is the only source of balance history, so a missed day is gone for good. A missed snapshot (no row for yesterday) becomes a Needs attention row.
+  - **Backups.** Check what the Supabase free plan actually keeps. If it isn't enough, schedule the existing JSON export to storage I own.
+  - **Decide the Preview question** below (keep Preview locked, as recommended).
+- **Use it for a week alongside M5.** The first pushed recap is Monday Dec 21. Note what feels wrong on real data and add it here before choosing what follows.
+- **After M5:** dark mode (from the steel palette, Visual design), then the net worth timeline once 30 days of snapshots exist (around Jan 17, 2027).
+
 ## Open questions and later ideas
 
 **Open questions**

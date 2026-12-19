@@ -3,8 +3,8 @@ import Link from "next/link";
 import { ActivityFilters } from "@/components/activity/ActivityFilters";
 import { ActivityList } from "@/components/activity/ActivityList";
 import { TabPage } from "@/components/layout/TabPage";
-import { filterHref, isFiltered, parseActivityParams } from "@/lib/activity/params";
-import { getActivityPage } from "@/lib/queries/activity";
+import { filterHref, isFiltered, parseActivityParams, parseFocusParam } from "@/lib/activity/params";
+import { getActivityPage, getFocusTransaction } from "@/lib/queries/activity";
 import { getSession } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Activity – Vault" };
@@ -13,9 +13,16 @@ export const dynamic = "force-dynamic";
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function ActivityPage({ searchParams }: { searchParams: SearchParams }) {
-  const filter = parseActivityParams(await searchParams);
+  const params = await searchParams;
+  const filter = parseActivityParams(params);
+  const focusKey = parseFocusParam(params);
   const { supabase, user } = await getSession();
-  const page = user ? await getActivityPage(supabase, user.id, filter, null, new Date()) : null;
+  const [page, focus] = user
+    ? await Promise.all([
+        getActivityPage(supabase, user.id, filter, null, new Date()),
+        focusKey ? getFocusTransaction(supabase, user.id, focusKey) : null,
+      ])
+    : [null, null];
 
   if (!page || page.accounts.length === 0) {
     return (
@@ -30,14 +37,19 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
 
   // Load-more requests carry the same filters, as plain strings.
   const href = filterHref(filter);
-  const params = Object.fromEntries(new URLSearchParams(href.split("?")[1] ?? ""));
+  const pageParams = Object.fromEntries(new URLSearchParams(href.split("?")[1] ?? ""));
 
   return (
     <TabPage title="Activity">
       <ActivityFilters filter={filter} accounts={page.accounts} />
       {page.summary && <p className="mt-4 text-body">{page.summary.text}</p>}
+      {focusKey && !focus && (
+        <p role="status" className="mt-4 text-body text-ink-soft">
+          That charge isn’t in Vault anymore. The bank may have dropped it when it posted.
+        </p>
+      )}
       {/* Always mounted (even with no rows), so an open sheet and its Undo survive an edit that filters its row out. */}
-      <ActivityList key={href} days={page.days} cursor={page.nextCursor} params={params} filtered={isFiltered(filter)} />
+      <ActivityList key={href} days={page.days} cursor={page.nextCursor} params={pageParams} filtered={isFiltered(filter)} focus={focus} />
     </TabPage>
   );
 }

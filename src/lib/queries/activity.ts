@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { dateBounds, isFiltered, searchClause, type ActivityFilter } from "@/lib/activity/params";
 import { TRANSFER_CATEGORIES } from "@/lib/activity/categories";
 import { groupDays, type ActivityDay } from "@/lib/activity/view";
-import { makeClassifier } from "@/lib/finance/classify";
+import { makeClassifier, type TxKind } from "@/lib/finance/classify";
 import { formatCents } from "@/lib/finance/money";
 import type { AccountType, FinAccount, FinTx } from "@/lib/finance/types";
 import { shortInstitution } from "@/lib/format/institution";
@@ -153,6 +153,34 @@ export async function getActivityPage(
   }
 
   return { days: groupDays(shown(pageTxs), classifier, labels), nextCursor, summary, accounts: accountList };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The transaction an alert points at (`?tx=`), as the sheet needs it: database id and kind.
+ * Alerts key a charge by its Plaid id, or by the pending id it replaced once it posts, so the key
+ * matches either. Null when the charge is gone (Plaid removed it) or the key is foreign.
+ * `key` goes into a PostgREST `or` filter, so it must come from parseFocusParam (no `,` `.` or `()`).
+ */
+export async function getFocusTransaction(
+  db: SupabaseClient,
+  userId: string,
+  key: string
+): Promise<{ id: string; kind: TxKind } | null> {
+  const match = [`plaid_transaction_id.eq.${key}`, `pending_transaction_id.eq.${key}`, ...(UUID.test(key) ? [`id.eq.${key}`] : [])];
+  const rows = must(
+    "focus transaction",
+    // Posted first: a posted row and the pending row it replaced never both survive a sync, but prefer the posted one if they do.
+    await db.from("v_transactions").select(TX_COLUMNS).eq("user_id", userId).or(match.join(",")).order("pending").limit(1)
+  ) as unknown as Row[];
+  if (rows.length === 0) return null;
+  const tx = toTx(rows[0], "db");
+  const accounts = await loadAccounts(db, userId);
+  if (!accounts.some((a) => a.id === tx.accountId)) return null;
+  const context = await transferContext(db, userId, accounts.map((a) => a.id), tx.date, tx.date);
+  const classifier = makeClassifier([tx, ...context.filter((t) => t.id !== tx.id)], accounts);
+  return { id: tx.id, kind: classifier.kind(tx) };
 }
 
 /** Distinct merchant keys I've had charges from, for "Also N similar merchants". */

@@ -5,6 +5,7 @@ import { safeToSpend } from "@/lib/finance/safe-to-spend";
 import type { FinAccount } from "@/lib/finance/types";
 import { shortDate } from "@/lib/format/date-key";
 import { syncedLabel } from "@/lib/format/synced";
+import { alertHref } from "@/lib/notifications/alert-links";
 import type { FinanceData, FinItem } from "@/lib/queries/finance";
 import { addDateKeyDays, dateKeyDayDiff } from "@/lib/time-zone";
 
@@ -14,7 +15,8 @@ import { addDateKeyDays, dateKeyDayDiff } from "@/lib/time-zone";
 export type Banner = { itemId: string; institution: string; text: string; action: "repair" | "add" | null };
 export type Status = { text: string; banners: Banner[] };
 export type ComingUp = { date: string; label: string; amountCents: number; kind: "bill" | "card" };
-export type AttentionItem = { id: string; type: string; title: string; body: string; createdAt: string };
+/** `href`: where the alert can be acted on; null when that would only be Home again. */
+export type AttentionItem = { id: string; type: string; title: string; body: string; createdAt: string; href: string | null };
 export type AlertRow = { id: string; type: string; created_at: string; payload: Record<string, unknown> };
 
 export type HomeView =
@@ -58,7 +60,17 @@ function status(items: FinItem[], now: Date, timeZone: string): Status {
 function attention(rows: AlertRow[]): AttentionItem[] {
   return [...rows]
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .map((r) => ({ id: r.id, type: r.type, title: String(r.payload.title ?? ""), body: String(r.payload.body ?? ""), createdAt: r.created_at }));
+    .map((r) => {
+      const href = alertHref(r.type, r.payload);
+      return {
+        id: r.id,
+        type: r.type,
+        title: String(r.payload.title ?? ""),
+        body: String(r.payload.body ?? ""),
+        createdAt: r.created_at,
+        href: href.startsWith("/home") ? null : href,
+      };
+    });
 }
 
 export function buildHome(data: FinanceData, alertRows: AlertRow[], now: Date): HomeView {

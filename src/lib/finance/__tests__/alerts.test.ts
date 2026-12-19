@@ -14,20 +14,26 @@ describe("alert triggers on the scenario", () => {
       expect.objectContaining({
         dedupeKey: `${IDS.amex}:2026-12-21`,
         title: "Gold 1004: $486.20 due Monday",
-        url: "/home",
+        url: `/accounts?account=${IDS.amex}`,
       }),
     ]);
   });
 
   it("fires large charge for the flight, keyed by transaction", () => {
     expect(byType(alerts, "large_charge")).toEqual([
-      expect.objectContaining({ dedupeKey: "flight", title: "$310.00 at Skyward Air" }),
+      expect.objectContaining({ dedupeKey: "flight", title: "$310.00 at Skyward Air", url: "/activity?tx=flight" }),
     ]);
   });
 
   it("fires possible duplicate for the bookstore charged twice a day apart, not DoorDash two days apart", () => {
     expect(byType(alerts, "possible_duplicate")).toEqual([
-      expect.objectContaining({ dedupeKey: "books-1:books-2", title: "Campus Bookstore charged $45.99 twice" }),
+      expect.objectContaining({
+        dedupeKey: "books-1:books-2",
+        title: "Campus Bookstore charged $45.99 twice",
+        // Activity on that merchant over the two days, so both charges sit side by side.
+        payload: expect.objectContaining({ merchantKey: "campus bookstore", from: "2026-12-16", to: "2026-12-17" }),
+        url: "/activity?range=custom&from=2026-12-16&to=2026-12-17&merchant=campus+bookstore",
+      }),
     ]);
   });
 

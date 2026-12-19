@@ -49,4 +49,24 @@ test.describe("home (the seeded scenario)", () => {
     await expect(page.getByRole("region", { name: "Needs attention" })).toContainText("Campus Bookstore charged $45.99 twice");
     await expect(page.getByText("$310.00 at Skyward Air")).toBeHidden();
   });
+
+  test("an alert opens where it can be acted on", async ({ page }) => {
+    await page.goto("/home");
+    const inbox = page.getByRole("region", { name: "Needs attention" });
+
+    // Statement due → that card's account sheet, and the URL drops ?account= so Back doesn't reopen it.
+    await inbox.getByRole("link", { name: /^Gold 1004: \$486\.20 due Monday/ }).click();
+    const sheet = page.getByRole("dialog", { name: "Gold 1004" });
+    await expect(sheet).toBeVisible();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expectNoSeriousA11yViolations(page);
+    await page.keyboard.press("Escape");
+
+    // Possible duplicate → Activity on that merchant over the two days: both charges side by side.
+    await page.goto("/home");
+    await page.getByRole("region", { name: "Needs attention" }).getByRole("link", { name: /^Campus Bookstore charged \$45\.99 twice/ }).click();
+    await expect(page).toHaveURL(/merchant=campus\+bookstore/);
+    await expect(page.getByRole("button", { name: /^Campus Bookstore\s*,/ })).toHaveCount(2);
+    await expect(page.getByText("2 matching transactions")).toBeVisible();
+  });
 });

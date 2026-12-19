@@ -28,7 +28,7 @@ export default async function globalSetup() {
 
 // Synthetic data for the owner (Rule zero: no real data): the "college student's two months"
 // scenario every test layer shares, moved so its "now" is today, plus one broken connection and
-// two alerts. Tokens are placeholders that are never decrypted: E2E never calls Plaid.
+// three alerts. Tokens are placeholders that are never decrypted: E2E never calls Plaid.
 async function seedConnections(admin: SupabaseClient) {
   const userId = E2E.allowedUser.id;
   const must = (what: string, error: { message: string } | null) => {
@@ -65,12 +65,39 @@ async function seedConnections(admin: SupabaseClient) {
         .insert({ user_id: userId, item_id: tartan!.id, plaid_account_id: "e2e-tartan-savings", name: "Tartan Savings", mask: "5531", type: "depository", subtype: "savings", current_balance: 236.43 })
     ).error
   );
+  // Payloads as findAlerts writes them, so each row links where it can be acted on (alertHref).
+  const { data: amex, error: amexError } = await admin.from("accounts").select("id").eq("plaid_account_id", "e2e-acct-amex").single();
+  must("amex account", amexError);
+  const dateOf = (id: string) => scenario.txs.find((t) => t.id === id)!.date;
   must(
     "alerts",
     (
       await admin.from("alerts").insert([
-        { user_id: userId, type: "large_charge", dedupe_key: "e2e-flight", payload: { title: "$310.00 at Skyward Air", body: "On Gold 1004, Wednesday.", url: "/home" } },
-        { user_id: userId, type: "possible_duplicate", dedupe_key: "e2e-books-1:e2e-books-2", payload: { title: "Campus Bookstore charged $45.99 twice", body: "Worth a look.", url: "/home" } },
+        {
+          user_id: userId,
+          type: "large_charge",
+          dedupe_key: "e2e-flight",
+          payload: { title: "$310.00 at Skyward Air", body: "On Gold 1004, Wednesday.", transactionId: "e2e-flight" },
+        },
+        {
+          user_id: userId,
+          type: "possible_duplicate",
+          dedupe_key: "e2e-books-1:e2e-books-2",
+          payload: {
+            title: "Campus Bookstore charged $45.99 twice",
+            body: "Worth a look.",
+            transactionIds: ["e2e-books-1", "e2e-books-2"],
+            merchantKey: "campus bookstore",
+            from: dateOf("books-1"),
+            to: dateOf("books-2"),
+          },
+        },
+        {
+          user_id: userId,
+          type: "statement_due",
+          dedupe_key: "e2e-amex-due",
+          payload: { title: "Gold 1004: $486.20 due Monday", body: "No payment has posted since the statement.", accountId: amex!.id },
+        },
       ])
     ).error
   );

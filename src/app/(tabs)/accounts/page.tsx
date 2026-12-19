@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LinkInstitution, ReconnectButton, SyncNowButton } from "@/components/accounts/AccountActions";
-import { AccountRowButton, AccountSheet } from "@/components/accounts/AccountSheet";
+import { AccountRowButton, AccountSheet, OpenSheetOnArrival } from "@/components/accounts/AccountSheet";
 import { TabPage } from "@/components/layout/TabPage";
 import { Amount } from "@/components/money/Amount";
 import { getAccountDetails, getAccountsFinance, getAccountsView, type AccountDetails, type AccountsView } from "@/lib/queries/accounts";
@@ -10,8 +10,8 @@ import { getSession } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Accounts – Vault" };
 export const dynamic = "force-dynamic";
 
-// M1 scope: connection health, balances by institution, the slot meter, Sync now and linking.
-// The net worth block and card utilization bars arrive with lib/finance in M3.
+// Net worth, connection health, balances by institution with card state, account sheets,
+// the slot meter, Sync now and linking. Alerts about a card open its sheet with ?account=.
 
 async function loadView() {
   const { supabase, user } = await getSession();
@@ -68,8 +68,13 @@ function AccountRow({ account, card, details }: { account: Row; card: CardView |
   return <AccountRowButton accountId={account.id}>{content}</AccountRowButton>;
 }
 
-export default async function AccountsPage() {
-  const { view, finance, details } = await loadView();
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function AccountsPage({ searchParams }: { searchParams: SearchParams }) {
+  const [{ view, finance, details }, params] = await Promise.all([loadView(), searchParams]);
+  const asked = typeof params.account === "string" ? params.account : null;
+  // Only an account that has a sheet here; anything else in the URL is ignored.
+  const arriveAt = asked && details?.has(asked) ? asked : null;
 
   return (
     <TabPage title="Accounts" intro={view.institutions.length === 0 ? "No banks linked yet." : undefined}>
@@ -146,6 +151,8 @@ export default async function AccountsPage() {
             const d = details.get(a.id);
             return d ? <AccountSheet key={a.id} accountId={a.id} label={a.label} mask={a.mask} spendingCash={a.spendingCash} hidden={hidden} details={d} /> : null;
           })}
+
+      {arriveAt && <OpenSheetOnArrival accountId={arriveAt} />}
 
       <section aria-label="Connections" className="mt-10 border-t border-rule pt-6">
         <p className="text-secondary text-ink-soft">{view.slot.meter}</p>
