@@ -40,7 +40,12 @@ export default async function RecurringPage() {
 
         <ul className="mt-6 border-t border-rule">
           {view.rows.map((row) => (
-            <li key={row.streamId} className={`border-b border-rule-soft py-4 ${row.quiet ? "text-ink-soft" : ""}`}>
+            // A price-increase alert links here (#stream-…); the row it points at is marked while targeted.
+            <li
+              key={row.streamId}
+              id={`stream-${row.streamId}`}
+              className={`scroll-mt-6 border-b border-rule-soft py-4 target:-mx-3 target:rounded-xl target:bg-raised target:px-3 ${row.quiet ? "text-ink-soft" : ""}`}
+            >
               <div className="flex items-baseline justify-between gap-4">
                 <p className="text-condensed min-w-0 truncate text-body">{row.label}</p>
                 <p className="text-body">

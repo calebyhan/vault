@@ -8,6 +8,7 @@ export const ALERT_TYPES = [
   "large_charge",
   "possible_duplicate",
   "connection_broken",
+  "consent_expiring",
   "weekly_recap",
 ] as const;
 

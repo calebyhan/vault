@@ -1,3 +1,4 @@
+import { alertHref } from "@/lib/notifications/alert-links";
 import type { AlertType } from "@/lib/notifications/push";
 import { addDateKeyDays, dateKeyDayDiff, safeTimeZone, zonedDateKey } from "@/lib/time-zone";
 import { makeClassifier } from "./classify";
@@ -66,7 +67,8 @@ export function findAlerts(input: AlertInput, now: Date): AlertCandidate[] {
   const { accounts, txs, streams, liabilities, settings } = input;
   const today = zonedDateKey(now, safeTimeZone(settings.timeZone, "America/New_York"));
   const accountById = new Map(accounts.map((a) => [a.id, a]));
-  const alerts: AlertCandidate[] = [];
+  // Each alert's link comes from its type and payload (alertHref), added once at the end.
+  const alerts: Omit<AlertCandidate, "url">[] = [];
 
   // Statement due: within 3 days and not paid since the statement, or overdue.
   for (const l of liabilities) {
@@ -78,7 +80,6 @@ export function findAlerts(input: AlertInput, now: Date): AlertCandidate[] {
         dedupeKey: `${l.accountId}:${l.nextPaymentDueDate ?? "overdue"}`,
         title: `${accountLabel(card)} is overdue`,
         body: "The card's payment is past due. Pay it to stop late fees.",
-        url: "/home",
         payload: { accountId: l.accountId, dueDate: l.nextPaymentDueDate },
       });
     } else if (status?.kind === "due") {
@@ -89,7 +90,6 @@ export function findAlerts(input: AlertInput, now: Date): AlertCandidate[] {
         dedupeKey: `${l.accountId}:${status.dueDate}`,
         title: `${accountLabel(card)}: ${money(status.amountCents)} due ${dayPhrase(status.dueDate, today)}`,
         body: `The statement balance is due ${dayPhrase(status.dueDate, today)} and no payment has posted since the statement.`,
-        url: "/home",
         payload: { accountId: l.accountId, dueDate: status.dueDate, amountCents: status.amountCents },
       });
     }
@@ -107,7 +107,6 @@ export function findAlerts(input: AlertInput, now: Date): AlertCandidate[] {
       dedupeKey: `${card.id}:${status.statementCloses.slice(0, 7)}`,
       title: `${accountLabel(card)} is at ${status.utilizationPct}% with the statement closing ${dayPhrase(status.statementCloses, today)}`,
       body: `${money(owed.get(card.id) ?? 0)} of ${money(card.limitCents ?? 0)} used. Paying some down before it closes keeps the reported utilization lower.`,
-      url: "/home",
       payload: { accountId: card.id, utilizationPct: status.utilizationPct, closes: status.statementCloses },
     });
   }
@@ -125,7 +124,6 @@ export function findAlerts(input: AlertInput, now: Date): AlertCandidate[] {
       dedupeKey: `${stream.id}:${change.date}`,
       title: `${label} went up to ${money(change.toCents)}`,
       body: `From ${money(change.fromCents)}, charged ${dayPhrase(change.date, today)} to ${accountLabel(stream.accountId ? accountById.get(stream.accountId) : undefined)}.`,
-      url: "/recurring",
       payload: { streamId: stream.id, ...change },
     });
   }
@@ -145,7 +143,6 @@ export function findAlerts(input: AlertInput, now: Date): AlertCandidate[] {
       dedupeKey: rootId(t),
       title: `${money(t.amountCents)} at ${merchantOf(t)}`,
       body: `On ${accountLabel(accountById.get(t.accountId))}, ${dayPhrase(t.date, today)}${t.pending ? ", still pending" : ""}.`,
-      url: "/home",
       payload: { transactionId: rootId(t), amountCents: t.amountCents, overMedian },
     });
   }
@@ -161,11 +158,11 @@ export function findAlerts(input: AlertInput, now: Date): AlertCandidate[] {
         dedupeKey: `${rootId(a)}:${rootId(b)}`,
         title: `${merchantOf(b)} charged ${money(b.amountCents)} twice`,
         body: `${dayPhrase(a.date, today)} and ${dayPhrase(b.date, today)} on ${accountLabel(accountById.get(b.accountId))}. Worth a look if you only bought once.`,
-        url: "/home",
-        payload: { transactionIds: [rootId(a), rootId(b)], amountCents: b.amountCents },
+        // The merchant and both dates let the alert open Activity with the two charges side by side.
+        payload: { transactionIds: [rootId(a), rootId(b)], amountCents: b.amountCents, merchantKey: a.merchantKey, from: a.date, to: b.date },
       });
     }
   }
 
-  return alerts;
+  return alerts.map((a) => ({ ...a, url: alertHref(a.type, a.payload) }));
 }

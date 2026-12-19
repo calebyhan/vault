@@ -59,7 +59,8 @@ describe("runNotifications", () => {
     await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: true, pushRecaps: false });
 
     expect(sent.map((p) => p.kind).sort()).toEqual(["large_charge", "possible_duplicate", "statement_due"]);
-    expect(sent.find((p) => p.kind === "large_charge")).toMatchObject({ title: "$310.00 at Skyward Air", url: "/home" });
+    // The push opens the charge itself (alertHref), by the Plaid id the seed gave it.
+    expect(sent.find((p) => p.kind === "large_charge")).toMatchObject({ title: "$310.00 at Skyward Air", url: `/activity?tx=${userId}-flight` });
     expect((await alerts()).every((a) => a.pushed_at !== null)).toBe(true);
   });
 

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { displayBalanceCents } from "@/lib/finance/accounts";
+import { consentNotice } from "@/lib/finance/consent";
 import { toCents } from "@/lib/finance/money";
 import type { SnapshotPoint } from "@/lib/finance/net-worth";
 import type { AccountType } from "@/lib/finance/types";
@@ -21,6 +22,7 @@ type ItemRow = {
   historical_update_complete: boolean;
   new_accounts_available: boolean;
   last_synced_at: string | null;
+  consent_expires_at: string | null;
 };
 
 type AccountRow = {
@@ -36,7 +38,7 @@ type AccountRow = {
   is_spending_cash: boolean;
 };
 
-export type Banner = { key: string; itemId: string; institution: string; text: string; action: "repair" | "add" | null };
+export type Banner = { key: string; itemId: string; institution: string; text: string; action: "repair" | "add" | "renew" | null };
 
 export type AccountsView = {
   slot: SlotDecision;
@@ -56,7 +58,7 @@ export async function getAccountsView(supabase: SupabaseClient, nowMs: number): 
   const [items, accounts, settings] = await Promise.all([
     supabase
       .from("plaid_items")
-      .select("id, institution_name, products, status, historical_update_complete, new_accounts_available, last_synced_at")
+      .select("id, institution_name, products, status, historical_update_complete, new_accounts_available, last_synced_at, consent_expires_at")
       .order("created_at"),
     supabase
       .from("accounts")
@@ -82,6 +84,12 @@ export async function getAccountsView(supabase: SupabaseClient, nowMs: number): 
     if (item.status === "needs_repair") {
       list.push({ ...base, key: `${item.id}-repair`, text: `${item.institution_name} needs reconnecting.`, action: "repair" });
     }
+    const consent = consentNotice(
+      { id: item.id, institution: item.institution_name, status: item.status, consentExpiresAt: item.consent_expires_at },
+      new Date(nowMs),
+      timeZone
+    );
+    if (consent) list.push({ ...base, key: `${item.id}-consent`, text: consent.text, action: "renew" });
     if (item.new_accounts_available) {
       list.push({ ...base, key: `${item.id}-new`, text: `New account found at ${item.institution_name}.`, action: "add" });
     }
@@ -90,6 +98,9 @@ export async function getAccountsView(supabase: SupabaseClient, nowMs: number): 
     }
     return list;
   });
+  // Most urgent first, as on Home: broken, access about to end, loading history, new accounts.
+  const order: Banner["action"][] = ["repair", "renew", null, "add"];
+  banners.sort((a, b) => order.indexOf(a.action) - order.indexOf(b.action));
 
   const row = (a: AccountRow) => ({
     id: a.id,

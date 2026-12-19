@@ -61,7 +61,12 @@ function Row({ label, cents, strong }: { label: string; cents: number; strong?: 
   );
 }
 
-export function SafeToSpendHero({ hero, strip, breakdown }: Pick<Ready, "hero" | "strip" | "breakdown">) {
+export function SafeToSpendHero({
+  hero,
+  strip,
+  breakdown,
+  syncedAt,
+}: Pick<Ready, "hero" | "strip" | "breakdown"> & { syncedAt: string | null }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   return (
@@ -78,7 +83,8 @@ export function SafeToSpendHero({ hero, strip, breakdown }: Pick<Ready, "hero" |
         <p className={`mt-3 text-body ${WORDS[hero.state]}`}>{hero.words}</p>
         {hero.mayBeOff && <p className="mt-1 text-secondary text-warn">May be off until every connection is working again.</p>}
         <span className="sr-only"> Show how it adds up</span>
-        <RunwayStrip strip={strip} state={hero.state} />
+        {/* Keyed by the sync time: after a sync the strip remounts and its ticks fill again (Motion). */}
+        <RunwayStrip key={syncedAt ?? "unsynced"} strip={strip} state={hero.state} />
       </button>
 
       <dialog

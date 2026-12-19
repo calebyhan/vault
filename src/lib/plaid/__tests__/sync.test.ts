@@ -222,7 +222,21 @@ describe("syncItem", () => {
       transactions_update_status: "HISTORICAL_UPDATE_COMPLETE",
     });
     await syncItem("item-row-1", deps(store, plaid));
-    expect(markSynced).toHaveBeenCalledWith("item-row-1", expect.any(Date), "HISTORICAL_UPDATE_COMPLETE");
+    expect(markSynced).toHaveBeenCalledWith("item-row-1", expect.any(Date), "HISTORICAL_UPDATE_COMPLETE", null);
+  });
+
+  it("stores the Item's consent expiry from /accounts/get on every sync, null when the bank has none", async () => {
+    const store = new FakeStore();
+    const markSynced = vi.spyOn(store, "markSynced");
+    const plaid = new FakePlaid();
+    plaid.consentExpiresAt = "2027-03-03T00:00:00Z";
+    await syncItem("item-row-1", deps(store, plaid));
+    expect(markSynced).toHaveBeenLastCalledWith("item-row-1", expect.any(Date), undefined, "2027-03-03T00:00:00Z");
+
+    // After a renewal Plaid reports the new date, or none: the Item's own value always wins.
+    plaid.consentExpiresAt = null;
+    await syncItem("item-row-1", deps(store, plaid));
+    expect(markSynced).toHaveBeenLastCalledWith("item-row-1", expect.any(Date), undefined, null);
   });
 
   it("never logs the access token", async () => {

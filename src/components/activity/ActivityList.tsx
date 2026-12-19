@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { loadMore } from "@/app/(tabs)/activity/actions";
 import { Amount } from "@/components/money/Amount";
@@ -15,20 +16,33 @@ export function ActivityList({
   cursor,
   params,
   filtered,
+  focus = null,
 }: {
   days: ActivityDay[];
   cursor: string | null;
   params: Record<string, string>;
   filtered: boolean;
+  /** The transaction an alert opened Activity on (`?tx=`): its sheet starts open. */
+  focus?: { id: string; kind: ActivityDay["rows"][number]["kind"] } | null;
 }) {
+  const router = useRouter();
   const [more, setMore] = useState<ActivityDay[]>([]);
   const [next, setNext] = useState(cursor);
-  const [open, setOpen] = useState<{ id: string; kind: ActivityDay["rows"][number]["kind"] } | null>(null);
+  const [open, setOpen] = useState<{ id: string; kind: ActivityDay["rows"][number]["kind"] } | null>(focus);
   const [toast, setToast] = useState<Toast | null>(null);
   const [error, setError] = useState(false);
   const [loading, startLoading] = useTransition();
   const shownCursor = more.length ? next : cursor;
   const all = [...days, ...more];
+
+  function closeSheet() {
+    setOpen(null);
+    // Drop ?tx= once its sheet closes, so a reload or Back doesn't open it again.
+    if (focus && new URLSearchParams(window.location.search).has("tx")) {
+      const qs = new URLSearchParams(params).toString();
+      router.replace(qs ? `/activity?${qs}` : "/activity", { scroll: false });
+    }
+  }
 
   function loadNext() {
     if (!shownCursor) return;
@@ -118,7 +132,7 @@ export function ActivityList({
 
       {/* A modal dialog makes the rest of the page inert, so while the sheet is open its toast lives inside it. */}
       {open && (
-        <TransactionSheet id={open.id} kind={open.kind} onClose={() => setOpen(null)} onToast={setToast}>
+        <TransactionSheet id={open.id} kind={open.kind} onClose={closeSheet} onToast={setToast}>
           <UndoToast key={toast?.id ?? 0} toast={toast} onDone={() => setToast(null)} />
         </TransactionSheet>
       )}

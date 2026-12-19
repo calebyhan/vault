@@ -13,6 +13,7 @@ const item = (overrides: Partial<FinItem>): FinItem => ({
   lastSyncedAt: "2026-12-18T16:48:00Z",
   errorCode: null,
   newAccountsAvailable: false,
+  consentExpiresAt: null,
   ...overrides,
 });
 const data = (overrides: Partial<FinanceData> = {}): FinanceData => ({
@@ -30,8 +31,26 @@ describe("buildHome on the scenario", () => {
   const home = buildHome(data(), [], s.now);
   if (home.kind !== "ready") throw new Error("expected a ready home");
 
-  it("says when the oldest connection last synced", () => {
-    expect(home.status).toEqual({ text: "Synced 12 min ago", banners: [] });
+  it("says when the oldest connection last synced, and carries that time (the runway strip refills when it changes)", () => {
+    expect(home.status).toEqual({ text: "Synced 12 min ago", syncedAt: "2026-12-18T16:48:00Z", banners: [] });
+  });
+
+  it("warns from 14 days before a bank's access ends, with Renew", () => {
+    const home = buildHome(data({ items: [item({ consentExpiresAt: "2026-12-28T15:00:00Z" })] }), [], s.now);
+    expect(home).toMatchObject({
+      status: { banners: [{ itemId: "item-chase", institution: "Chase", text: "Chase access ends Dec 28. Renew it to keep syncing.", action: "renew" }] },
+    });
+  });
+
+  it("puts a broken connection's banner first, whatever order the banks were linked in", () => {
+    const items = [item({ consentExpiresAt: "2026-12-28T15:00:00Z" }), item({ id: "t", institution: "Tartan Bank", status: "needs_repair" })];
+    const home = buildHome(data({ items }), [], s.now);
+    expect(home.kind !== "first-run" && home.status.banners.map((b) => b.action)).toEqual(["repair", "renew"]);
+  });
+
+  it("has no sync time until every working connection has synced", () => {
+    const fresh = buildHome(data({ items: [item({}), item({ id: "new", lastSyncedAt: null })] }), [], s.now);
+    expect(fresh).toMatchObject({ status: { text: "Not synced yet", syncedAt: null } });
   });
 
   it("leads with safe to spend in whole dollars and how long it lasts", () => {
@@ -155,5 +174,20 @@ describe("buildHome states", () => {
     ];
     const home = buildHome(data(), rows, s.now);
     expect(home.kind === "ready" && home.attention.map((a) => a.title)).toEqual(["Newer", "Older"]);
+  });
+
+  it("links each alert to where it can be acted on, worked out from its payload (older rows included)", () => {
+    const rows = [
+      { id: "1", type: "large_charge", created_at: "2026-12-18T10:00:00Z", payload: { title: "$310.00 at Skyward Air", body: "b", url: "/home", transactionId: "flight" } },
+      { id: "2", type: "statement_due", created_at: "2026-12-17T10:00:00Z", payload: { title: "Gold 1004", body: "c", accountId: "acct-amex" } },
+      { id: "3", type: "mystery", created_at: "2026-12-16T10:00:00Z", payload: { title: "Unknown", body: "" } },
+    ];
+    const home = buildHome(data(), rows, s.now);
+    expect(home.kind === "ready" && home.attention.map((a) => a.href)).toEqual([
+      "/activity?tx=flight",
+      "/accounts?account=acct-amex",
+      // Home linking to Home would be a dead end, so that row has no link.
+      null,
+    ]);
   });
 });

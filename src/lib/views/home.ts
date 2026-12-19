@@ -1,3 +1,4 @@
+import { consentNotice } from "@/lib/finance/consent";
 import { cardStatus } from "@/lib/finance/net-worth";
 import { formatCents } from "@/lib/finance/money";
 import { weekPace } from "@/lib/finance/pace";
@@ -5,16 +6,19 @@ import { safeToSpend } from "@/lib/finance/safe-to-spend";
 import type { FinAccount } from "@/lib/finance/types";
 import { shortDate } from "@/lib/format/date-key";
 import { syncedLabel } from "@/lib/format/synced";
+import { alertHref } from "@/lib/notifications/alert-links";
 import type { FinanceData, FinItem } from "@/lib/queries/finance";
 import { addDateKeyDays, dateKeyDayDiff } from "@/lib/time-zone";
 
 // Home, top to bottom (plan: UI and navigation → Home). Pure: turns lib/finance's answers into
 // exactly what the page shows, so the page only renders.
 
-export type Banner = { itemId: string; institution: string; text: string; action: "repair" | "add" | null };
-export type Status = { text: string; banners: Banner[] };
+export type Banner = { itemId: string; institution: string; text: string; action: "repair" | "add" | "renew" | null };
+/** `syncedAt`: the oldest working connection's last sync, the moment `text` describes. */
+export type Status = { text: string; syncedAt: string | null; banners: Banner[] };
 export type ComingUp = { date: string; label: string; amountCents: number; kind: "bill" | "card" };
-export type AttentionItem = { id: string; type: string; title: string; body: string; createdAt: string };
+/** `href`: where the alert can be acted on; null when that would only be Home again. */
+export type AttentionItem = { id: string; type: string; title: string; body: string; createdAt: string; href: string | null };
 export type AlertRow = { id: string; type: string; created_at: string; payload: Record<string, unknown> };
 
 export type HomeView =
@@ -42,23 +46,39 @@ const fullLabel = (a: FinAccount | undefined) => (a ? [a.institution, a.name, a.
 const shortLabel = (a: FinAccount | undefined) => (a ? [a.name, a.mask].filter(Boolean).join(" ") : "Card");
 const needsHistory = (i: FinItem) => i.products.includes("transactions") && !i.historicalUpdateComplete;
 
+/** Most urgent first: broken, then access about to end, then loading history, then new accounts. */
+const BANNER_ORDER: Banner["action"][] = ["repair", "renew", null, "add"];
+
 function status(items: FinItem[], now: Date, timeZone: string): Status {
   const banners: Banner[] = [];
   for (const i of items) {
+    const consent = consentNotice(i, now, timeZone);
     if (i.status === "needs_repair") banners.push({ itemId: i.id, institution: i.institution, text: `${i.institution} needs reconnecting.`, action: "repair" });
     else if (needsHistory(i)) banners.push({ itemId: i.id, institution: i.institution, text: `Loading 2 years of history from ${i.institution}.`, action: null });
+    else if (consent) banners.push({ itemId: i.id, institution: i.institution, text: consent.text, action: "renew" });
     else if (i.newAccountsAvailable) banners.push({ itemId: i.id, institution: i.institution, text: `${i.institution} has a new account to add.`, action: "add" });
   }
+  banners.sort((a, b) => BANNER_ORDER.indexOf(a.action) - BANNER_ORDER.indexOf(b.action));
   // A broken connection already has its banner; the line reports the working ones.
   const synced = items.filter((i) => i.status === "ok").map((i) => i.lastSyncedAt);
   const oldest = synced.includes(null) ? null : synced.sort()[0];
-  return { text: syncedLabel(oldest, now.getTime(), timeZone), banners };
+  return { text: syncedLabel(oldest, now.getTime(), timeZone), syncedAt: oldest ?? null, banners };
 }
 
 function attention(rows: AlertRow[]): AttentionItem[] {
   return [...rows]
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .map((r) => ({ id: r.id, type: r.type, title: String(r.payload.title ?? ""), body: String(r.payload.body ?? ""), createdAt: r.created_at }));
+    .map((r) => {
+      const href = alertHref(r.type, r.payload);
+      return {
+        id: r.id,
+        type: r.type,
+        title: String(r.payload.title ?? ""),
+        body: String(r.payload.body ?? ""),
+        createdAt: r.created_at,
+        href: href.startsWith("/home") ? null : href,
+      };
+    });
 }
 
 export function buildHome(data: FinanceData, alertRows: AlertRow[], now: Date): HomeView {

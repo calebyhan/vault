@@ -1144,6 +1144,59 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
   - **Categories:** Dining, Groceries and Gas keep their PFC detailed category for the later reward mapping, and get `pfc_confidence` MEDIUM. v1's "Other" comes in uncategorized with UNKNOWN confidence, so AI categorization picks it up.
   - **How it ran:** locally, against production, with the service-role key taken from the logged-in Supabase CLI inside the one command, never printed or written down. `vercel env pull` was not used: it would bring the Production Plaid keys onto the machine. The report prints counts, date ranges and account names only.
 
+**M5: Daily-use polish (started Dec 19, 2026).** The MVP works on real data. The biggest gaps now are in the screens I use every day, not missing features, so M5 comes before anything from Later ideas. It was found by reading the built UI against how I actually reach the app, which is mostly through a push.
+- **Alerts lead somewhere.** Every alert used to open `/home`, and Needs attention offered only Dismiss, so I couldn't act on what an alert was about. Each alert type gets a destination where I can act:
+  - large charge → that transaction's sheet (`/activity?tx=…`);
+  - possible duplicate → Activity filtered to that merchant over the two days, so both charges sit side by side;
+  - statement due and high utilization → that card's account sheet (`/accounts?account=…`);
+  - price increase → its row on Recurring;
+  - connection broken → Accounts.
+  
+  The destination is worked out from the alert's type and payload, both for the push and for the inbox row, so alerts recorded before M5 get links too. A Needs attention row opens its destination; Dismiss stays separate.
+
+  *Built (Dec 19, 2026):*
+  - `alertHref(type, payload)` in `lib/notifications/alert-links.ts` is the one rule. `findAlerts` sets each alert's `url` from it. The notifications tick works it out again when it pushes a held alert, rather than reading the stored `url`. Home's inbox uses it for each row's link and leaves a row unlinked when the answer would be Home itself.
+  - **`?tx=` takes the alert's key, not a database id.** Alerts key a charge by its Plaid id, or by the pending id it replaced once it posts. Activity matches the key against `plaid_transaction_id` or `pending_transaction_id`, so a link from a pending-charge push still opens the posted charge. The key is limited to letters, digits, `-` and `_` because it goes into a PostgREST `or` filter. If the charge is gone, Activity says so instead of opening an empty sheet.
+  - **The sheet gets its kind on the server.** A deep-linked charge may not be on the first page, so its spending/income kind is classified with the same transfer context the list uses.
+  - **Possible-duplicate payloads now carry `merchantKey`, `from` and `to`.** One recorded before M5 has only the two ids, so its link opens the later charge.
+  - **Closing a deep-linked sheet drops the param** (`?tx=`, `?account=`), so Back and reload don't open it again.
+  - Recurring rows have `id="stream-…"` and are marked while targeted.
+- **Loading and error states.** Every tab is rendered on the server per request and had no `loading.tsx` or `error.tsx`. On a phone, switching tabs showed nothing while the queries ran, and a failed query showed Next's default error page. Add ledger-styled skeletons for each tab and an error boundary with Try again.
+
+  *Built (Dec 19, 2026):*
+  - **A `loading.tsx` for each tab:** the real title at once, then static placeholders in `tick-empty` shaped like that page. Home's placeholder is an empty runway strip. They don't pulse (Motion: nothing animates by itself), and they appear only after 180 ms, so a fast load never flashes them. Screen readers get "Loading Activity…" and `aria-busy`.
+  - **One `error.tsx` for every tab:** it sits inside the tabs layout, so the tab bar and the other tabs keep working. It shows the tab's title, "Couldn't load Recurring", Try again (Next 16's `retry`, which refetches) and the server's digest as "Reference …" to search the function log for. It never shows the error message, which can carry data. Offline, it says so and retries by itself when the connection returns. The wording is a pure, tested `tabErrorView`.
+  - **A `global-error.tsx`** for the root layout, on the same paper.
+  - **E2E:** a held tab request shows the skeleton. For the error state, the test revokes read access to `recurring_streams` inside the local Supabase container and restores it in a `finally`, so the boundary is tested against a real server failure. A failed RSC request alone doesn't reach the boundary; Next falls back to a full page load. These tests block the service worker, because once it controls the page, fetches go through it and `page.route` never sees them.
+- **Sync from Home.** Sync now lived only on Accounts. Make Home's “Synced 12 min ago” line the control.
+
+  *Built (Dec 19, 2026):*
+  - **The status line is the button:** “Synced 12 min ago · Sync now”, then “Syncing…” while it runs. Its accessible name is its visible text. It shows under the connection banners too. A second line appears only with news; “Synced just now” would repeat the line itself.
+  - **One `useSyncNow` hook** backs both Home's line and Accounts' Sync now. The route now returns each Item's institution name, so the message names a bank.
+  - **`syncOutcomeMessage` stops claiming success when a bank failed.** The old button said “Synced just now” even when an Item came back `error` or `timeout`. In order:
+    - a broken connection: “Amex needs reconnecting.”;
+    - a failure: “Bank of America didn’t sync. It’ll try again on its own.”;
+    - new rows: “Synced. 3 new transactions.”;
+    - a refresh request: “Synced. Asked your banks for anything newer.”, because Plaid's answer arrives later by webhook;
+    - otherwise “Synced just now.” A `deferred` run, already held by another trigger, counts as fine.
+  - **The strip refills after a sync** (Motion), because the runway strip is keyed on Home's `status.syncedAt`. The E2E test marks a tick, fakes the sync route (E2E never calls Plaid) and moves the seeded sync time forward. Removing the key makes it fail.
+- **Show when a bank's access is about to expire.** `plaid_items.consent_expires_at` is saved from `PENDING_EXPIRATION` but nothing showed it. Show “Chase access ends Mar 3 · Renew” on Home's status line and on Accounts before it lapses, not after it breaks.
+
+  *Built (Dec 19, 2026):*
+  - **The webhook was the wrong source.** Plaid's docs (SDK v52, checked Dec 19) say `PENDING_EXPIRATION` fires only for institutions in Europe; US Items get `PENDING_DISCONNECT`, which carries no date. So for my banks the column would never have been filled. The Item itself carries `consent_expiration_time`: null where consent doesn't expire, which per Plaid is most US institutions, with a small number that do. `/accounts/get`, which every sync already calls, returns the Item. The sync port now passes it through, and `markSynced` stores it every sync, with null clearing it, because the Item's value is authoritative and a renewal moves it. `CONSENT_UPDATED` also stores its date, without marking anything broken.
+  - **I don't know yet whether any of my four banks expires consent.** If none does, this never shows. Checking `plaid_items.consent_expires_at` after the first production sync on this version will tell.
+  - **The banner shows from 14 days out**, on Home and Accounts, for a working connection only: a broken one already has “needs reconnecting”. It reads “Chase access ends Monday. Renew it to keep syncing.” (or “ended Dec 10.” if the date has passed and nothing has broken yet), with **Renew**. Renew is the same update mode as Reconnect: no slot. Its sync then stores Plaid's new date.
+  - **One push a week out:** a new alert type, `consent_expiring`, keyed by Item and expiry date, so a renewal with a new date can warn again. It follows quiet hours and has its own switch in Settings (migration `005_consent_expiring.sql`, **needs `supabase db push` before deploy**). Like the recap, it stays out of Needs attention, because the banner is its place.
+  - **Banners rank by urgency on both tabs:** broken, then access ending, then loading history, then new accounts. Before, they followed link order, which put a warning above a broken connection.
+  - The rules are a pure `lib/finance/consent.ts`, tested on the New York calendar (an expiry at 03:00 UTC is still “today” the evening before). Storing the date is covered against local Postgres, and the switch by pgTAP.
+- **Small fixes:** remember the recap's Hide state; Activity loads more on scroll as specced (the button stays as the fallback); the M1-era comment on the Accounts page; Settings' Gate B wording now that alert pushes are on.
+- **Not UX:**
+  - **Missed jobs alert.** Snapshot, recap and categorization failures only reach the Vercel function log. The daily snapshot is the only source of balance history, so a missed day is gone for good. A missed snapshot (no row for yesterday) becomes a Needs attention row.
+  - **Backups.** Check what the Supabase free plan actually keeps. If it isn't enough, schedule the existing JSON export to storage I own.
+  - **Decide the Preview question** below (keep Preview locked, as recommended).
+- **Use it for a week alongside M5.** The first pushed recap is Monday Dec 21. Note what feels wrong on real data and add it here before choosing what follows.
+- **After M5:** dark mode (from the steel palette, Visual design), then the net worth timeline once 30 days of snapshots exist (around Jan 17, 2027).
+
 ## Open questions and later ideas
 
 **Open questions**

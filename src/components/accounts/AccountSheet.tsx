@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { setDisplayName, setHidden } from "@/app/(tabs)/accounts/actions";
 import { setSpendingCash } from "@/app/(tabs)/settings/actions";
 import { Amount } from "@/components/money/Amount";
@@ -37,6 +37,17 @@ export function AccountRowButton({ accountId, children }: { accountId: string; c
       {children}
     </button>
   );
+}
+
+/** Opens an account's sheet when an alert links to it (`/accounts?account=…`), then drops the param so Back and reload don't reopen it. */
+export function OpenSheetOnArrival({ accountId }: { accountId: string }) {
+  useEffect(() => {
+    const dialog = document.getElementById(sheetId(accountId)) as HTMLDialogElement | null;
+    if (dialog && !dialog.open) dialog.showModal();
+    // Not a navigation: the page stays put; Next keeps its router in step with history.replaceState.
+    window.history.replaceState(null, "", "/accounts");
+  }, [accountId]);
+  return null;
 }
 
 /**

@@ -29,7 +29,7 @@ const COLUMNS = {
   settings: ["safe_to_spend_buffer", "next_income_date", "bills_horizon_days", "large_charge_amount", "large_charge_median_multiple", "utilization_alert_pct", "quiet_hours_start", "quiet_hours_end", "time_zone"],
   notification_preferences: [
     "enabled", "statement_due_enabled", "high_utilization_enabled", "price_increase_enabled", "large_charge_enabled", "possible_duplicate_enabled",
-    "connection_broken_enabled", "weekly_recap_enabled", "timezone", "created_at", "updated_at",
+    "connection_broken_enabled", "consent_expiring_enabled", "weekly_recap_enabled", "timezone", "created_at", "updated_at",
   ],
   merchant_ai_categories: ["merchant_key", "category", "model", "created_at"],
 } as const;

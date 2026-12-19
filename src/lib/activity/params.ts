@@ -56,6 +56,15 @@ export function parseActivityParams(p: Params): ActivityFilter {
   };
 }
 
+/** Plaid transaction ids and database uuids: letters, digits, `-` and `_`. */
+const TX_KEY = /^[A-Za-z0-9_-]{1,128}$/;
+
+/** `?tx=`: the transaction an alert points at. Not a filter; Activity opens its sheet over the list. */
+export function parseFocusParam(p: Params): string | null {
+  const tx = one(p, "tx");
+  return TX_KEY.test(tx) ? tx : null;
+}
+
 export function isFiltered(f: ActivityFilter): boolean {
   return (
     f.q !== "" ||

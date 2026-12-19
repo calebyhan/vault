@@ -39,7 +39,7 @@ class ReplayPlaid implements PlaidPort {
 
   async getAccounts() {
     if (this.accountsError) throw this.accountsError;
-    return ACCOUNTS;
+    return { accounts: ACCOUNTS, consentExpiresAt: null };
   }
 
   async syncTransactions(_token: string, cursor: string | null) {

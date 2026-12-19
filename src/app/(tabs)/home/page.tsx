@@ -4,6 +4,7 @@ import { ReconnectButton } from "@/components/accounts/AccountActions";
 import { AttentionList } from "@/components/home/AttentionList";
 import { RecapCard } from "@/components/home/RecapCard";
 import { SafeToSpendHero } from "@/components/home/SafeToSpendHero";
+import { SyncStatus } from "@/components/home/SyncStatus";
 import { Amount } from "@/components/money/Amount";
 import { weekdayDate } from "@/lib/format/date-key";
 import { getHomeView } from "@/lib/queries/home";
@@ -26,16 +27,16 @@ async function loadView(): Promise<{ view: HomeView; recap: RecapCardView | null
 }
 
 function StatusLine({ status }: { status: Status }) {
-  if (status.banners.length === 0) return <p className="text-secondary text-ink-soft">{status.text}</p>;
+  if (status.banners.length === 0) return <SyncStatus text={status.text} />;
   return (
     <section aria-label="Connection health" className="flex flex-col gap-3">
       {status.banners.map((banner) => (
         <div key={banner.itemId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rule bg-raised px-4 py-3">
           <p className={`text-body ${banner.action === "repair" ? "text-alert" : ""}`}>{banner.text}</p>
-          {banner.action && <ReconnectButton itemId={banner.itemId} institution={banner.institution} addAccounts={banner.action === "add"} />}
+          {banner.action && <ReconnectButton itemId={banner.itemId} institution={banner.institution} addAccounts={banner.action === "add"} renew={banner.action === "renew"} />}
         </div>
       ))}
-      <p className="text-secondary text-ink-soft">{status.text}</p>
+      <SyncStatus text={status.text} />
     </section>
   );
 }
@@ -74,7 +75,7 @@ export default async function HomePage() {
           <p className="mt-2 max-w-prose text-body text-ink-soft">Safe to spend will be ready after the first full sync.</p>
         </section>
       ) : (
-        <SafeToSpendHero hero={view.hero} strip={view.strip} breakdown={view.breakdown} />
+        <SafeToSpendHero hero={view.hero} strip={view.strip} breakdown={view.breakdown} syncedAt={view.status.syncedAt} />
       )}
 
       <AttentionList items={view.attention} />

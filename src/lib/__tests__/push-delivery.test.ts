@@ -10,6 +10,7 @@ function prefs(overrides: Partial<NotificationPreferences> = {}): NotificationPr
     large_charge_enabled: true,
     possible_duplicate_enabled: true,
     connection_broken_enabled: true,
+    consent_expiring_enabled: true,
     weekly_recap_enabled: true,
     ...overrides,
   };

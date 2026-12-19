@@ -39,12 +39,13 @@ export interface SyncStore {
   saveLiabilities(item: SyncItemRecord, liabilities: Plaid.LiabilitiesObject): Promise<void>;
   saveHoldings(item: SyncItemRecord, holdings: Plaid.Holding[], securities: Plaid.Security[]): Promise<void>;
   saveRecurring(item: SyncItemRecord, inflow: Plaid.TransactionStream[], outflow: Plaid.TransactionStream[]): Promise<void>;
-  markSynced(itemId: string, at: Date, updateStatus?: string): Promise<void>;
+  markSynced(itemId: string, at: Date, updateStatus: string | undefined, consentExpiresAt: string | null): Promise<void>;
   markFailed(itemId: string, code: string | null, needsRepair: boolean): Promise<void>;
 }
 
 export interface PlaidPort {
-  getAccounts(accessToken: string): Promise<Plaid.AccountBase[]>;
+  /** /accounts/get: the accounts, and the Item's consent expiry it carries (null when the bank has none). */
+  getAccounts(accessToken: string): Promise<{ accounts: Plaid.AccountBase[]; consentExpiresAt: string | null }>;
   syncTransactions(accessToken: string, cursor: string | null, count: number): Promise<Plaid.TransactionsSyncResponse>;
   getLiabilities(accessToken: string): Promise<Plaid.LiabilitiesObject>;
   getHoldings(accessToken: string): Promise<{ holdings: Plaid.Holding[]; securities: Plaid.Security[] }>;
@@ -164,7 +165,8 @@ async function syncOnce(itemId: string, deps: SyncDeps): Promise<Omit<SyncResult
   const token = item.accessToken;
 
   // Balances come from /accounts/get (cached), not /accounts/balance/get (hits the bank, rate-limited).
-  await store.upsertAccounts(item, await plaid.getAccounts(token));
+  const { accounts, consentExpiresAt } = await plaid.getAccounts(token);
+  await store.upsertAccounts(item, accounts);
 
   let counts = { added: 0, modified: 0, removed: 0 };
   let updateStatus: string | undefined;
@@ -202,7 +204,7 @@ async function syncOnce(itemId: string, deps: SyncDeps): Promise<Omit<SyncResult
     if (holdings) await store.saveHoldings(item, holdings.holdings, holdings.securities);
   }
 
-  await store.markSynced(item.id, new Date(now()), updateStatus);
+  await store.markSynced(item.id, new Date(now()), updateStatus, consentExpiresAt);
   return { outcome: "synced", ...counts };
 }
 

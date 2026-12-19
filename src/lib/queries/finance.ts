@@ -21,6 +21,8 @@ export type FinItem = {
   lastSyncedAt: string | null;
   errorCode: string | null;
   newAccountsAvailable: boolean;
+  /** The Item's consent expiry (plan: M5); null when the bank has none. */
+  consentExpiresAt: string | null;
 };
 
 export type FinanceData = {
@@ -113,7 +115,7 @@ export async function loadFinance(db: SupabaseClient, userId: string, now: Date)
     "items",
     await db
       .from("plaid_items")
-      .select("id, institution_name, status, products, historical_update_complete, last_synced_at, error_code, new_accounts_available")
+      .select("id, institution_name, status, products, historical_update_complete, last_synced_at, error_code, new_accounts_available, consent_expires_at")
       .eq("user_id", userId)
       .order("created_at")
   ) as Row[];
@@ -126,6 +128,7 @@ export async function loadFinance(db: SupabaseClient, userId: string, now: Date)
     lastSyncedAt: str(r.last_synced_at),
     errorCode: str(r.error_code),
     newAccountsAvailable: Boolean(r.new_accounts_available),
+    consentExpiresAt: str(r.consent_expires_at),
   }));
   const liveItems = new Map(items.filter((i) => i.status !== "revoked").map((i) => [i.id, i]));
 

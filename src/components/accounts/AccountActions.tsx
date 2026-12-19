@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { usePlaidLink } from "@/components/plaid/usePlaidLink";
+import { useSyncNow } from "./useSyncNow";
 
 const buttonClass =
   "inline-flex min-h-11 items-center justify-center rounded-[10px] border border-button-edge bg-raised px-4 text-secondary font-medium text-ink disabled:opacity-60";
@@ -96,8 +97,19 @@ export function LinkInstitution({ confirm, refusal }: { confirm: string | null; 
   );
 }
 
-/** Update mode: repairs a connection (or adds new accounts) without creating an Item or using a slot. */
-export function ReconnectButton({ itemId, institution, addAccounts }: { itemId: string; institution: string; addAccounts?: boolean }) {
+/** Update mode: repairs a connection, adds new accounts or renews access, without creating an Item or using a slot. */
+export function ReconnectButton({
+  itemId,
+  institution,
+  addAccounts,
+  renew,
+}: {
+  itemId: string;
+  institution: string;
+  addAccounts?: boolean;
+  /** Bank access about to end: the same update mode, which renews consent. */
+  renew?: boolean;
+}) {
   const router = useRouter();
   const openLink = usePlaidLink();
   const [busy, setBusy] = useState(false);
@@ -120,7 +132,7 @@ export function ReconnectButton({ itemId, institution, addAccounts }: { itemId: 
       }
       const done = await postJson("/api/plaid/repaired", { itemId, accountsAdded: addAccounts === true });
       if (!done.ok) throw new Error(done.data.error ?? "Couldn’t update the connection.");
-      setStatus({ text: `${institution} reconnected. Syncing now.` });
+      setStatus({ text: `${institution} ${renew ? "renewed" : "reconnected"}. Syncing now.` });
       router.refresh();
     } catch (err) {
       setStatus({ text: err instanceof Error ? err.message : "Reconnecting didn’t finish.", error: true });
@@ -132,7 +144,7 @@ export function ReconnectButton({ itemId, institution, addAccounts }: { itemId: 
   return (
     <div className="flex flex-col items-start gap-1">
       <button type="button" className={buttonClass} disabled={busy} onClick={reconnect}>
-        {addAccounts ? "Add account" : "Reconnect"}
+        {addAccounts ? "Add account" : renew ? "Renew" : "Reconnect"}
       </button>
       <Status text={status?.text ?? null} error={status?.error} />
     </div>
@@ -140,37 +152,13 @@ export function ReconnectButton({ itemId, institution, addAccounts }: { itemId: 
 }
 
 export function SyncNowButton() {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
-
-  async function syncNow() {
-    setBusy(true);
-    setStatus({ text: "Syncing…" });
-    try {
-      const res = await postJson<{ results: { outcome: string; added: number }[] }>("/api/plaid/sync");
-      if (!res.ok) throw new Error(res.data.error ?? "Sync didn’t finish.");
-      const broken = res.data.results.filter((r) => r.outcome === "needs_repair").length;
-      const added = res.data.results.reduce((sum, r) => sum + r.added, 0);
-      setStatus(
-        broken > 0
-          ? { text: `${broken} connection${broken === 1 ? "" : "s"} need${broken === 1 ? "s" : ""} reconnecting.`, error: true }
-          : { text: added > 0 ? `Synced. ${added} new transaction${added === 1 ? "" : "s"}.` : "Synced just now." }
-      );
-      router.refresh();
-    } catch (err) {
-      setStatus({ text: err instanceof Error ? err.message : "Sync didn’t finish.", error: true });
-    } finally {
-      setBusy(false);
-    }
-  }
-
+  const { busy, message, sync } = useSyncNow();
   return (
     <>
-      <button type="button" className={buttonClass} disabled={busy} onClick={syncNow}>
+      <button type="button" className={buttonClass} disabled={busy} onClick={sync}>
         Sync now
       </button>
-      <Status text={status?.text ?? null} error={status?.error} />
+      <Status text={message?.text ?? null} error={message?.error} />
     </>
   );
 }

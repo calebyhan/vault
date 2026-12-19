@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { findAlerts } from "@/lib/finance/alerts";
+import { consentAlerts } from "@/lib/finance/consent";
 import type { AlertType, VaultPush } from "@/lib/notifications/push";
+import { alertHref } from "@/lib/notifications/alert-links";
 import { isWithinQuietHours } from "@/lib/notifications/quiet-hours";
 import type { SendResult } from "@/lib/notifications/send";
 import { loadFinance } from "@/lib/queries/finance";
@@ -40,7 +42,7 @@ export async function runNotifications({ db, now: clock, send, pushAlerts, pushR
   for (const userId of users) {
     const data = await loadFinance(db, userId, now);
 
-    const found = findAlerts(data, now);
+    const found = [...findAlerts(data, now), ...consentAlerts(data.items, now, data.settings.timeZone)];
     if (found.length > 0) {
       // One batch; the unique (user_id, type, dedupe_key) skips alerts that already exist.
       const inserted = must(
@@ -86,7 +88,8 @@ export async function runNotifications({ db, now: clock, send, pushAlerts, pushR
           dedupeKey: alert.dedupe_key,
           title: String(alert.payload.title ?? "Vault"),
           body: String(alert.payload.body ?? ""),
-          url: String(alert.payload.url ?? "/home"),
+          // Worked out again rather than read from the payload, so alerts stored before M5 link somewhere too.
+          url: alertHref(alert.type, alert.payload),
         });
         if (result.sent === 0) return false;
         must("marking pushed", await db.from("alerts").update({ pushed_at: now.toISOString() }).eq("id", alert.id).select("id"));

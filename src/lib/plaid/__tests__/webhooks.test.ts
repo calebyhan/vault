@@ -69,6 +69,13 @@ describe("planWebhook", () => {
     }
   );
 
+  it("stores the new date from CONSENT_UPDATED without marking anything broken", () => {
+    expect(
+      planWebhook({ webhook_type: "ITEM", webhook_code: "CONSENT_UPDATED", item_id: item, consent_expiration_time: "2027-12-18T00:00:00Z" })
+    ).toEqual({ plaidItemId: item, patch: { consent_expires_at: "2027-12-18T00:00:00Z" } });
+    expect(planWebhook({ webhook_type: "ITEM", webhook_code: "CONSENT_UPDATED", item_id: item })).toBeNull();
+  });
+
   it("clears the repair state on LOGIN_REPAIRED and syncs", () => {
     expect(planWebhook({ webhook_type: "ITEM", webhook_code: "LOGIN_REPAIRED", item_id: item })).toEqual({
       plaidItemId: item,

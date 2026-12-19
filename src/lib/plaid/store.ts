@@ -213,8 +213,9 @@ export class SupabaseSyncStore implements SyncStore {
     }
   }
 
-  async markSynced(itemId: string, at: Date, updateStatus?: string) {
-    const patch: Record<string, unknown> = { last_synced_at: at.toISOString(), error_code: null, status: "ok" };
+  async markSynced(itemId: string, at: Date, updateStatus: string | undefined, consentExpiresAt: string | null) {
+    // The Item's own consent expiry wins every sync: a renewal moves it, and null means none.
+    const patch: Record<string, unknown> = { last_synced_at: at.toISOString(), error_code: null, status: "ok", consent_expires_at: consentExpiresAt };
     if (updateStatus === "INITIAL_UPDATE_COMPLETE") patch.initial_update_complete = true;
     if (updateStatus === "HISTORICAL_UPDATE_COMPLETE") {
       patch.initial_update_complete = true;

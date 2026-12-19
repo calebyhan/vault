@@ -96,4 +96,20 @@ test.describe("activity (the seeded scenario)", () => {
     await again.getByLabel("Category").focus();
     await expect(page.getByRole("status").filter({ hasText: "Note saved." })).toBeVisible();
   });
+
+  test("?tx= from an alert opens that charge's sheet, found by its Plaid id; a missing one says so", async ({ page }) => {
+    await page.goto("/activity?tx=e2e-flight");
+    const sheet = page.getByRole("dialog", { name: "Skyward Air" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toContainText("310.00");
+    await expectNoSeriousA11yViolations(page);
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toBeHidden();
+    // Closing drops ?tx=, so a reload doesn't open it again.
+    await expect(page).toHaveURL(/\/activity$/);
+
+    await page.goto("/activity?tx=e2e-no-such-charge");
+    await expect(page.getByRole("status").filter({ hasText: "That charge isn’t in Vault anymore." })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
 });

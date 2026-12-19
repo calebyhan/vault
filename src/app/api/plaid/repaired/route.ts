@@ -7,7 +7,7 @@ import { createAdminClient, getSession } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-// Called after Link update mode succeeds (Reconnect, or "Add account"). Update mode never creates
+// Called after Link update mode succeeds (Reconnect, "Add account", or Renew for access about to end). Update mode never creates
 // an Item, so nothing is exchanged: clear the repair state and sync. If the bank is still
 // unhappy, the sync puts the Item straight back into needs_repair.
 
