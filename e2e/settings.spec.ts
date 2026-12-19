@@ -62,4 +62,38 @@ test.describe("settings (the seeded scenario)", () => {
     await expect(page.getByRole("group", { name: "Push me about" }).getByLabel("Large charge")).not.toBeChecked();
     await page.getByRole("group", { name: "Push me about" }).getByLabel("Large charge").check();
   });
+
+  test("the weekly recap has its own push switch", async ({ page }) => {
+    await page.goto("/settings");
+    await expect(page.getByRole("group", { name: "Push me about" }).getByLabel("Weekly recap on Monday")).toBeChecked();
+  });
+
+  test("exports everything as JSON and the ledger as CSV, never a bank token", async ({ page }) => {
+    await page.goto("/settings");
+    const json = page.getByRole("link", { name: "Download everything (JSON)" });
+    await expect(json).toHaveAttribute("href", "/api/export?format=json");
+
+    const jsonResponse = await page.request.get("/api/export?format=json");
+    expect(jsonResponse.status()).toBe(200);
+    expect(jsonResponse.headers()["content-disposition"]).toMatch(/^attachment; filename="vault-\d{4}-\d{2}-\d{2}\.json"$/);
+    const text = await jsonResponse.text();
+    expect(text).not.toMatch(/access_token|transactions_cursor/);
+    const data = JSON.parse(text);
+    expect(data.schema_version).toBe(1);
+    expect(data.tables.transactions.length).toBeGreaterThan(30);
+    expect(data.tables.accounts.map((a: { institution: string }) => a.institution)).toContain("American Express");
+
+    const csv = await page.request.get("/api/export?format=csv");
+    expect(csv.headers()["content-type"]).toContain("text/csv");
+    const [header, ...lines] = (await csv.text()).trimEnd().split("\r\n");
+    expect(header).toMatch(/^Date,Authorized date,Account,Merchant,/);
+    expect(lines.some((l) => l.includes("Amex Gold 1004,DoorDash"))).toBe(true);
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test("export needs a session", async ({ playwright, baseURL }) => {
+    const anonymous = await playwright.request.newContext({ baseURL });
+    expect((await anonymous.get("/api/export?format=json")).status()).toBe(401);
+    await anonymous.dispose();
+  });
 });

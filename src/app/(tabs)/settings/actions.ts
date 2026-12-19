@@ -78,7 +78,15 @@ export async function setSpendingCash(accountId: string, value: boolean): Promis
   return { ok: true };
 }
 
-const SWITCHABLE = ["statement_due", "high_utilization", "price_increase", "large_charge", "possible_duplicate", "connection_broken"] as const;
+const SWITCHABLE = [
+  "statement_due",
+  "high_utilization",
+  "price_increase",
+  "large_charge",
+  "possible_duplicate",
+  "connection_broken",
+  "weekly_recap",
+] as const;
 
 /** One alert type's push switch in notification_preferences. */
 export async function setAlertType(type: string, enabled: boolean): Promise<{ ok: boolean }> {

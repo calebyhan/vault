@@ -10,7 +10,9 @@ import { getSession } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Settings – Vault" };
 export const dynamic = "force-dynamic";
 
-const ALERT_COLUMNS = ["statement_due", "high_utilization", "price_increase", "large_charge", "possible_duplicate", "connection_broken"];
+const EXPORT_LINK = "inline-flex min-h-11 items-center justify-center rounded-[10px] border border-button-edge bg-raised px-4 text-secondary font-medium";
+
+const ALERT_COLUMNS = ["statement_due", "high_utilization", "price_increase", "large_charge", "possible_duplicate", "connection_broken", "weekly_recap"];
 
 /** Postgres numeric → the form's "200.00" without float rounding. */
 function amount(value: unknown, fallback: string): string {
@@ -95,6 +97,25 @@ export default async function SettingsPage() {
           </>
         )}
       </section>
+
+      {loaded && (
+        <section aria-labelledby="export-heading" className="mt-10 border-t border-rule pt-7">
+          <h2 id="export-heading" className="text-section font-semibold">
+            Your data
+          </h2>
+          <p className="mt-2 max-w-prose text-secondary text-ink-soft">
+            A copy of everything Vault keeps about your money. Bank sign-in tokens are never included.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a href="/api/export?format=json" download className={EXPORT_LINK}>
+              Download everything (JSON)
+            </a>
+            <a href="/api/export?format=csv" download className={EXPORT_LINK}>
+              Download transactions (CSV)
+            </a>
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="account-heading" className="mt-10 border-t border-rule pt-7">
         <h2 id="account-heading" className="text-section font-semibold">
