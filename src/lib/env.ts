@@ -123,3 +123,8 @@ export function getCronSecret() {
 export function alertPushesEnabled() {
   return process.env.ALERT_PUSHES === "on";
 }
+
+/** Weekly recap pushes. Off until 4 generated recaps have been read: set RECAP_PUSHES=on in Vercel then. */
+export function recapPushesEnabled() {
+  return process.env.RECAP_PUSHES === "on";
+}

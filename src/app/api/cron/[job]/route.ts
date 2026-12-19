@@ -1,7 +1,9 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { isCronAuthorized } from "@/lib/cron/auth";
-import { alertPushesEnabled, getCronSecret, isProductionRuntime } from "@/lib/env";
+import { configuredRecapLlm } from "@/lib/ai/configured";
+import { alertPushesEnabled, getCronSecret, isProductionRuntime, recapPushesEnabled } from "@/lib/env";
 import { runNotifications } from "@/lib/jobs/notifications";
+import { runRecaps } from "@/lib/jobs/recap";
 import { runSnapshot } from "@/lib/jobs/snapshot";
 import { sendPushToUser } from "@/lib/notifications/send";
 import { syncDeps } from "@/lib/plaid/server";
@@ -15,8 +17,10 @@ export const maxDuration = 300;
 
 type JobResult = { status: number; body: Record<string, unknown> };
 
-const JOBS: Record<string, () => Promise<JobResult>> = {
-  // Every 15 minutes: record and deliver alerts (M3); M4 adds the recap check and AI categorization.
+const WEEK = /^\d{4}-\d{2}-\d{2}$/;
+
+const JOBS: Record<string, (request: NextRequest) => Promise<JobResult>> = {
+  // Every 15 minutes: record and deliver alerts (M3), then check for a due weekly recap (M4).
   // Its queries also keep the free Supabase project from pausing.
   notifications: async () => {
     try {
@@ -25,6 +29,17 @@ const JOBS: Record<string, () => Promise<JobResult>> = {
         now: () => new Date(),
         send: sendPushToUser,
         pushAlerts: alertPushesEnabled(),
+        pushRecaps: recapPushesEnabled(),
+      });
+      // A model call can outlast what a cron service waits, so the recap runs after the response;
+      // its push goes out with the next tick's delivery.
+      after(async () => {
+        try {
+          const recaps = await runRecaps({ db: createAdminClient(), now: () => new Date(), llm: configuredRecapLlm() });
+          if (recaps.length > 0) console.log("[cron] recap", recaps.map(({ weekStart, status, source, failure }) => ({ weekStart, status, source, failure })));
+        } catch (err) {
+          console.error("[cron] recap failed", { message: err instanceof Error ? err.message : String(err) });
+        }
       });
       return { status: 200, body: { ...result } };
     } catch (err) {
@@ -51,8 +66,21 @@ const JOBS: Record<string, () => Promise<JobResult>> = {
     });
     return { status: 202, body: { accepted: true } };
   },
-  // Manual recap trigger, from M4.
-  recap: async () => ({ status: 501, body: { error: "recap starts in M4" } }),
+  // Manual recap for one week (?week=YYYY-MM-DD, a Monday): rewrites it and pushes nothing. Used to
+  // generate past weeks for reading before recap pushes go on. Returns only metadata, never text.
+  recap: async (request) => {
+    const week = request.nextUrl.searchParams.get("week") ?? "";
+    if (!WEEK.test(week) || new Date(`${week}T12:00:00Z`).getUTCDay() !== 1) {
+      return { status: 400, body: { error: "week must be a Monday, as YYYY-MM-DD" } };
+    }
+    try {
+      const recaps = await runRecaps({ db: createAdminClient(), now: () => new Date(), llm: configuredRecapLlm() }, { weekStart: week });
+      return { status: 200, body: { recaps: recaps.map(({ weekStart, status, source, failure }) => ({ weekStart, status, source, failure })) } };
+    } catch (err) {
+      console.error("[cron] manual recap failed", { message: err instanceof Error ? err.message : String(err) });
+      return { status: 500, body: { error: "Recap run failed" } };
+    }
+  },
 };
 
 async function handle(request: NextRequest, { params }: { params: Promise<{ job: string }> }) {
@@ -65,7 +93,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ job:
   if (!run) return NextResponse.json({ error: "Unknown job" }, { status: 404 });
 
   const startedAt = new Date().toISOString();
-  const { status, body } = await run();
+  const { status, body } = await run(request);
   return NextResponse.json({ ok: status < 400, job, startedAt, ...body }, { status });
 }
 
