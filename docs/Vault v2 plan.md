@@ -85,7 +85,7 @@ Plaid Link runs inside the PWA but hands its `public_token` to the Plaid routes,
 | AI | Groq free tier through a provider-agnostic `lib/ai/llm.ts` (OpenAI-compatible `fetch`, no SDK) + usage tracking | `src/lib/gemini` (Gemini free tier, key in `profiles`) |
 | Charts | Recharts | Same |
 | Validation | Zod on every API payload and webhook body | Same |
-| Offline | Service worker caches the last dashboard snapshot | Custom SW + IndexedDB |
+| Offline | Service worker caches the last dashboard snapshot | Custom SW page cache; Home stamps its render time (IndexedDB dropped in M4, see M4 decisions) |
 
 **Free-tier budget** (checked Dec 17, 2026)
 
@@ -1105,7 +1105,20 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - Data export and the offline dashboard snapshot.
 - From M3: the account sheet (rename, hide, See transactions, balance chart once 30 days of snapshots exist) and the holdings sheet.
 - Done when: 4 real past weeks have been generated and read, and the template and LLM versions agree on every number.
-- **M4 progress (Dec 19, 2026):** the recap pipeline is built and tested end to end with the model mocked: facts, highlights, template, validator, eligibility, `llm.ts`, the prompt, the recap step of the tick, the manual trigger and the Home card. Still to do: AI categorization, export, the offline snapshot, the account and holdings sheets.
+- **M4 status (Dec 19, 2026): built.**
+  - The recap: merged and live (PR #5). Groq wrote the 4 past weeks (Nov 16 – Dec 7), every draft passed the validator, and I read them and signed off on Dec 19. `RECAP_PUSHES=on` is set in Production; the first pushed recap is Monday Dec 21's.
+  - AI categorization, data export, the offline label, and the account and holdings sheets.
+  - Needs `supabase db push` for migration 004 before it deploys.
+- *Decisions made while building the rest of M4 (Dec 19, 2026):*
+  - **The categorization queue is a SQL function** (`pending_ai_merchants`, service role only): low or unknown PFC confidence, no guess yet, no merchant rule of mine. Transfers, loan payments and person-to-person keys are never queued, in SQL and again in code, because their names can be people's.
+  - **One batch of up to 50 merchants per tick, at most 40 calls a day,** counted from `ai_usage_events`. That leaves most of Groq's 100 a day for the recap and its retries. A few hundred backfilled merchants clear in a few hours.
+  - **The answer is a strict JSON schema** (Groq's constrained decoding on gpt-oss): every merchant required, each one of the PFC primaries minus `INCOME`, `TRANSFER_*` and `LOAN_PAYMENTS`, so a guess can never change what counts as spending or income. Temperature 0. A failed or unreadable batch stores nothing and waits for the next tick.
+  - **Every model call is logged** (`ai_usage_events`: kind, model, tokens, ok, error), the recap's included, through one wrapper.
+  - **Export:** JSON is everything exportable as one file; CSV is the ledger only, which is what a spreadsheet wants (one CSV of every table mixes unrelated columns). `plaid_items` and push subscriptions are never exported; accounts carry their institution's name instead. CSV text cells that a spreadsheet would run as a formula get a leading `'`; amounts keep Plaid's sign, spelled out in the header.
+  - **Offline uses the service worker's existing page cache, not IndexedDB.** Home is already cached network-first, so an offline launch shows the last Home. Home stamps its render time into the page, and the offline notice reads it from the cached copy: "Offline, as of 9:14 am." A second store would only duplicate what the cache holds.
+  - **One account sheet, with holdings inside it for investment accounts,** instead of a separate holdings sheet: rename, hide and See transactions apply to a brokerage too. Hidden accounts sit under a "1 hidden account" disclosure, so they can be found and un-hidden.
+  - **The balance history is a small SVG line, not Recharts:** one line with its low, high and date range. It needs no axes, and Recharts would be the biggest client dependency on the page.
+  - **The weekly recap has its own push switch** in Settings, next to the alert types.
 - *Decisions made while building the recap (Dec 18–19, 2026):*
   - **Comparisons use everyday spending.** Charges that belong to a recurring stream are left out of the baseline, `byCategory` and the "usual" comparison, as `usualDailySpendCents` already does. Otherwise rent lands in one week of four: that week reads as a huge "Rent and utilities" swing and the other three as quiet weeks. `spentCents` stays the true total, and `recurringCents` / `everydayCents` say how it splits, so the note can say "$158, $55 of it on bills and subscriptions".
   - **Coming up is the week after the recap's week** (Mon–Sun), whenever the recap is written, so a Wednesday recap looks at the same days as a Monday one. Card due dates are listed **without amounts**: a statement balance tied to a card is a balance, which the privacy rule keeps from the provider. The bill-cluster highlight counts bills only.
