@@ -95,7 +95,7 @@ Plaid Link runs inside the PWA but hands its `public_token` to the Plaid routes,
 | Vercel | Hobby (non-commercial use): functions run up to **300 s** | The 730-day backfill in `after()` has to finish in 5 minutes. `/transactions/sync` returns up to 500 rows a page, so a few thousand rows is a handful of pages, well inside the limit. If one Item ever runs long, `syncItem` saves the cursor and the next webhook or cron run continues where it stopped |
 | Supabase | Free plan: 2 projects; **pauses after 7 days of low database activity** | The 15-minute notifications cron queries the database, which keeps the project awake. Supabase emails a warning before it pauses anything |
 | cron-job.org | Free | Snapshot, notifications and recap schedules |
-| Groq | Free tier. Reports differ: 30 requests/min and 1,000/day, or **10/min and 100/day after a reported Dec 14, 2026 cut**. About 8k tokens/min and 200k/day for each model. Free text models: gpt-oss-120b, gpt-oss-20b, Qwen3.8 27B | Plan for the lower numbers. The recap is about one call a week. Categorization is batched and cached per merchant, so after the backfill it’s a few calls a day at most. Check the real limits on Groq’s console |
+| Groq | Free tier. **Confirmed on Groq’s rate-limits page (Dec 18, 2026): 10 requests/min, 100/day, 8K tokens/min and 200K tokens/day for each of `openai/gpt-oss-120b` and `openai/gpt-oss-20b`**, counted per model. Both are production models; Qwen3.8 27B is preview only | The recap is about one call a week. Categorization is batched and cached per merchant, so after the backfill it’s a few calls a day at most. The account’s exact limits are on console.groq.com/settings/limits |
 | Web Push, Google OAuth, `*.vercel.app` domain, ngrok (local dev) | Free | No custom domain needed |
 
 **Repo layout**
@@ -485,7 +485,7 @@ eligibility → facts (lib/finance/recap-facts.ts) → ranked highlights → LLM
 **Prompt** (`lib/ai/prompts/recap.ts`, versioned with `PROMPT_VERSION`)
 - System: “You write a 4–6 sentence weekly money note for one person’s private finance app. Plain prose. No lists, headers, emoji or markdown. Matter-of-fact, like a friend reading the statement with them: no advice (‘you should’, ‘consider’, ‘try to’), no judgment (‘splurge’, ‘great job’). Use only numbers that appear in the facts, rounded to whole dollars. Don’t restate the safe-to-spend number; it’s already on screen.”
 - User: the highlights in order (“Lead with #1. Cover #2 and #3 if they fit.”), then the facts as compact JSON, then “If `notes` is non-empty, mention it once, last.”
-- Model: `openai/gpt-oss-120b` on Groq with low `reasoning_effort`. The recap is one call of roughly 2k tokens, well inside the free tier’s per-minute token cap. If it returns a 429, retry once on `openai/gpt-oss-20b`: limits are per model, so that has its own pool. Check model ids and the `reasoning_effort` parameter against Groq’s docs during M4.
+- Model: `openai/gpt-oss-120b` on Groq with low `reasoning_effort`. The recap is one call of roughly 2k tokens, well inside the free tier’s per-minute token cap. If it returns a 429, retry once on `openai/gpt-oss-20b`: limits are per model, so that has its own pool. Checked Dec 18, 2026: both ids are current, `reasoning_effort` takes `low | medium | high` on gpt-oss, and the call sets `include_reasoning: false` so the reasoning text isn’t returned (`reasoning_format` isn’t supported on gpt-oss). A 429 carries `retry-after` in seconds.
 
 **Validator** (`lib/ai/recap-validate.ts`). The model’s text is accepted only if:
 - it’s 200–900 characters with no markdown, bullets or line-start dashes;
@@ -848,13 +848,13 @@ Vault has to cost $0, which rules out Gemini. Axis uses Gemini’s free tier, bu
 
 | Provider | Free? | Trains on prompts? | Verdict |
 | --- | --- | --- | --- |
-| **Groq** | Yes, ongoing free tier (about 30 requests/min, 1,000/day) | No. Its services agreement bars training on inputs and outputs, free tier included. Inference data isn’t retained by default, and Zero Data Retention is a toggle open to every customer | **Use this.** Turn ZDR on |
+| **Groq** | Yes, ongoing free tier (10 requests/min, 100/day per model) | No. Services Agreement §4.2: Groq “is not permitted to use Inputs or Outputs for training or fine-tuning”; the agreement makes no exception for free use. Inference data isn’t retained by default; abuse-monitoring logs can be kept up to 30 days unless Zero Data Retention is on | **Use this.** Turn ZDR on |
 | Cloudflare Workers AI | Yes, 10,000 Neurons/day on the free plan | Reported not to train on customer content | Backup |
 | Mistral (Experiment plan) | Yes | Yes by default; opt-out toggle in the Admin Console | Backup, with the opt-out turned on |
 | Gemini free tier | Yes | Yes, and humans may review | Rejected |
 | Cerebras | No ongoing free tier now, only one-time trial credits | | Rejected |
 
-The Groq and Cloudflare training claims come mostly from third-party summaries of their terms. Read Groq’s own services agreement and Data Controls page before M4.
+Groq’s claims were checked against its own pages on Dec 18, 2026: the Services Agreement (last modified June 22, 2026), “Your Data” in the docs, and the privacy policy, which defers API data to the agreement. ZDR is switched on at console.groq.com/settings/data-controls; it only disables Batch and fine-tuning, which Vault doesn’t use. The Cloudflare claim is still from third-party summaries.
 
 **Design so the provider doesn’t matter:**
 - Groq, Cloudflare and Mistral all expose OpenAI-compatible chat endpoints. So `lib/ai/llm.ts` is one plain `fetch` to `${LLM_BASE_URL}/chat/completions`, configured by `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. No SDK. Switching providers means changing env vars, not code.
@@ -1116,7 +1116,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - [x] `days_requested` maximum: 730 (default 90).
 - [x] Cost: everything runs on free tiers, $0 a month. See Free-tier budget.
 - [x] AI provider: Groq free tier with Zero Data Retention, behind a provider-agnostic `llm.ts`, with a templated fallback. Gemini’s free tier is rejected because it trains on prompts. Revisit for Ask Vault, which is chattier.
-- [ ] Before M4, read Groq’s services agreement (no-training clause) and Data Controls page directly.
+- [x] Before M4, read Groq’s services agreement (no-training clause) and Data Controls page directly. Done Dec 18, 2026; see AI provider.
 - [x] Bootstrap: copy from axis at a fixed commit, no shared package. Same GitHub repo, with v1 kept on a branch and its tags.
 - [x] Supabase: a separate project from axis.
 - [x] Categories: PFC as the only list; reward categories come later as a mapping.
