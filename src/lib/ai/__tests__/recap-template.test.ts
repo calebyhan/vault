@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rankHighlights } from "@/lib/ai/highlights";
 import { firstSentence, recapPushTitle, recapTemplate } from "@/lib/ai/recap-template";
+import { numberProblem } from "@/lib/ai/recap-validate";
 import { recapFacts, type RecapFacts } from "@/lib/finance/recap-facts";
 import { collegeStudent } from "@/test/scenario";
 
@@ -135,6 +136,16 @@ describe("recapTemplate sentences", () => {
     expect(render(facts({ notes: ["Amex hasn't synced since Thursday."] }))).toBe(
       "You spent $100 last week, right at your usual $100. Amex hasn't synced since Thursday."
     );
+  });
+});
+
+describe("the template and the facts agree", () => {
+  it("every number in every scenario week's template is in its facts", () => {
+    for (let d = 0; d < 63; d += 7) {
+      const monday = new Date(Date.UTC(2026, 9, 19 + d)).toISOString().slice(0, 10);
+      const f = week(monday);
+      expect([monday, numberProblem(render(f), f)]).toEqual([monday, null]);
+    }
   });
 });
 
