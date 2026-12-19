@@ -140,4 +140,11 @@ test.describe("accounts tab (the seeded scenario plus a broken connection)", () 
       await db.from("balance_snapshots").delete().eq("account_id", checking).in("snapshot_date", days);
     }
   });
+
+  test("shows when a bank's access ends, with Renew", async ({ page }) => {
+    await page.goto("/accounts");
+    const health = page.getByRole("region", { name: "Connection health" });
+    await expect(health).toContainText(/American Express access ends \w+ \d+\. Renew it to keep syncing\./);
+    await expect(health.getByRole("button", { name: "Renew" })).toBeVisible();
+  });
 });

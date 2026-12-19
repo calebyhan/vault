@@ -52,6 +52,11 @@ test.describe("settings (the seeded scenario)", () => {
     await expect(hero(page)).toContainText("$1,014");
   });
 
+  test("has a push switch for a bank's access ending, on by default", async ({ page }) => {
+    await page.goto("/settings");
+    await expect(page.getByRole("group", { name: "Push me about" }).getByLabel("A bank’s access ends in a week")).toBeChecked();
+  });
+
   test("an alert type's push switch stays off after a reload", async ({ page }) => {
     await page.goto("/settings");
     const alerts = page.getByRole("group", { name: "Push me about" });

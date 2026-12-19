@@ -101,7 +101,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Sea
             <div key={banner.key} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rule bg-raised px-4 py-3">
               <p className={`text-body ${banner.action === "repair" ? "text-alert" : ""}`}>{banner.text}</p>
               {banner.action && (
-                <ReconnectButton itemId={banner.itemId} institution={banner.institution} addAccounts={banner.action === "add"} />
+                <ReconnectButton itemId={banner.itemId} institution={banner.institution} addAccounts={banner.action === "add"} renew={banner.action === "renew"} />
               )}
             </div>
           ))}

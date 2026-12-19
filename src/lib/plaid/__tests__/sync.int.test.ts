@@ -149,6 +149,22 @@ describe("syncItem against local Supabase", () => {
     expect(item!.last_synced_at).not.toBeNull();
   });
 
+  it("stores the Item's consent expiry from /accounts/get, and clears it once the bank reports none (M5)", async () => {
+    const itemId = await link();
+    const plaid = new FakePlaid();
+    plaid.accounts = ACCOUNTS;
+    const consent = async () =>
+      (await db.from("plaid_items").select("consent_expires_at").eq("id", itemId).single()).data!.consent_expires_at as string | null;
+
+    plaid.consentExpiresAt = "2027-03-03T12:00:00Z";
+    await syncItem(itemId, { store, plaid, now: () => Date.now() });
+    expect(Date.parse((await consent())!)).toBe(Date.parse("2027-03-03T12:00:00Z"));
+
+    plaid.consentExpiresAt = null;
+    await syncItem(itemId, { store, plaid, now: () => Date.now() });
+    expect(await consent()).toBeNull();
+  });
+
   it("changes no rows when run twice in a row (Gate A)", async () => {
     const itemId = await link();
     const plaid = backfill(new FakePlaid());

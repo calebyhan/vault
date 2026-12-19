@@ -66,6 +66,9 @@ export function planWebhook(raw: unknown): WebhookPlan | null {
         return { plaidItemId, patch: { status: "ok", error_code: null }, sync: true };
       case "NEW_ACCOUNTS_AVAILABLE":
         return { plaidItemId, patch: { new_accounts_available: true } };
+      case "CONSENT_UPDATED":
+        // The user changed how long the bank shares data; nothing is broken, only the date moves.
+        return body.consent_expiration_time ? { plaidItemId, patch: { consent_expires_at: body.consent_expiration_time } } : null;
       default:
         if (ITEM_REPAIR_CODES.has(body.webhook_code)) {
           // PENDING_EXPIRATION carries consent_expiration_time; store it in plaid_items.consent_expires_at.

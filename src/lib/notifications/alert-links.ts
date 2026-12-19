@@ -36,6 +36,7 @@ export function alertHref(type: string, payload: Record<string, unknown>): strin
       return stream ? `/recurring#stream-${encodeURIComponent(stream)}` : "/recurring";
     }
     case "connection_broken":
+    case "consent_expiring":
       return "/accounts";
     case "weekly_recap":
       return "/home#recap";

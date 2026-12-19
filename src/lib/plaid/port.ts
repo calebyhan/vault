@@ -7,7 +7,8 @@ import type { PlaidPort } from "./sync";
 export function plaidPort(client: PlaidClient): PlaidPort {
   return {
     async getAccounts(accessToken) {
-      return (await client.accounts.get({ access_token: accessToken })).accounts;
+      const { accounts, item } = await client.accounts.get({ access_token: accessToken });
+      return { accounts, consentExpiresAt: item.consent_expiration_time ?? null };
     },
     async syncTransactions(accessToken, cursor, count) {
       return client.transactions.sync({

@@ -123,4 +123,16 @@ test.describe("home (the seeded scenario)", () => {
       await expect(page.getByRole("status").filter({ hasText: "American Express didn’t sync. It’ll try again on its own." })).toBeVisible();
     });
   });
+
+  test("warns ahead when a bank's access is about to end, with Renew, and no duplicate in Needs attention", async ({ page }) => {
+    await page.goto("/home");
+    const health = page.getByRole("region", { name: "Connection health" });
+    await expect(health).toContainText(/American Express access ends \w+ \d+\. Renew it to keep syncing\./);
+    await expect(health.getByRole("button", { name: "Renew" })).toBeVisible();
+    // A broken connection keeps its own banner and Reconnect, and comes first: it's the more urgent.
+    await expect(health.getByRole("button", { name: "Reconnect" })).toBeVisible();
+    await expect(health.getByRole("button").first()).toHaveText("Reconnect");
+    await expect(page.getByRole("region", { name: "Needs attention" })).not.toContainText("access ends");
+    await expectNoSeriousA11yViolations(page);
+  });
 });

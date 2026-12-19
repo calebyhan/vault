@@ -65,6 +65,17 @@ async function seedConnections(admin: SupabaseClient) {
         .insert({ user_id: userId, item_id: tartan!.id, plaid_account_id: "e2e-tartan-savings", name: "Tartan Savings", mask: "5531", type: "depository", subtype: "savings", current_balance: 236.43 })
     ).error
   );
+  // American Express's access ends in 10 days: inside the 14-day banner, outside the 7-day push (M5).
+  must(
+    "consent expiry",
+    (
+      await admin
+        .from("plaid_items")
+        .update({ consent_expires_at: new Date(Date.now() + 10 * 86_400_000).toISOString() })
+        .eq("plaid_item_id", "e2e-item-amex")
+    ).error
+  );
+
   // Payloads as findAlerts writes them, so each row links where it can be acted on (alertHref).
   const { data: amex, error: amexError } = await admin.from("accounts").select("id").eq("plaid_account_id", "e2e-acct-amex").single();
   must("amex account", amexError);

@@ -33,7 +33,7 @@ function StatusLine({ status }: { status: Status }) {
       {status.banners.map((banner) => (
         <div key={banner.itemId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rule bg-raised px-4 py-3">
           <p className={`text-body ${banner.action === "repair" ? "text-alert" : ""}`}>{banner.text}</p>
-          {banner.action && <ReconnectButton itemId={banner.itemId} institution={banner.institution} addAccounts={banner.action === "add"} />}
+          {banner.action && <ReconnectButton itemId={banner.itemId} institution={banner.institution} addAccounts={banner.action === "add"} renew={banner.action === "renew"} />}
         </div>
       ))}
       <SyncStatus text={status.text} />

@@ -16,8 +16,13 @@ export function useSyncNow() {
     setMessage({ text: "Syncing…", error: false });
     try {
       const res = await fetch("/api/plaid/sync", { method: "POST" });
-      const body = (await res.json().catch(() => ({}))) as { results?: SyncItemResult[]; error?: string };
-      if (!res.ok || !body.results) throw new Error(body.error ?? "Sync didn’t finish. Try again.");
+      if (!res.ok) {
+        // An error body may carry { error }; a missing one gets the generic message.
+        const failure = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(failure.error ?? "Sync didn’t finish. Try again.");
+      }
+      const body = (await res.json().catch(() => ({}))) as { results?: SyncItemResult[] };
+      if (!body.results) throw new Error("Sync didn’t finish. Try again.");
       setMessage(syncOutcomeMessage(body.results));
       router.refresh();
     } catch (err) {

@@ -13,6 +13,7 @@ const item = (overrides: Partial<FinItem>): FinItem => ({
   lastSyncedAt: "2026-12-18T16:48:00Z",
   errorCode: null,
   newAccountsAvailable: false,
+  consentExpiresAt: null,
   ...overrides,
 });
 const data = (overrides: Partial<FinanceData> = {}): FinanceData => ({
@@ -32,6 +33,19 @@ describe("buildHome on the scenario", () => {
 
   it("says when the oldest connection last synced, and carries that time (the runway strip refills when it changes)", () => {
     expect(home.status).toEqual({ text: "Synced 12 min ago", syncedAt: "2026-12-18T16:48:00Z", banners: [] });
+  });
+
+  it("warns from 14 days before a bank's access ends, with Renew", () => {
+    const home = buildHome(data({ items: [item({ consentExpiresAt: "2026-12-28T15:00:00Z" })] }), [], s.now);
+    expect(home).toMatchObject({
+      status: { banners: [{ itemId: "item-chase", institution: "Chase", text: "Chase access ends Dec 28. Renew it to keep syncing.", action: "renew" }] },
+    });
+  });
+
+  it("puts a broken connection's banner first, whatever order the banks were linked in", () => {
+    const items = [item({ consentExpiresAt: "2026-12-28T15:00:00Z" }), item({ id: "t", institution: "Tartan Bank", status: "needs_repair" })];
+    const home = buildHome(data({ items }), [], s.now);
+    expect(home.kind !== "first-run" && home.status.banners.map((b) => b.action)).toEqual(["repair", "renew"]);
   });
 
   it("has no sync time until every working connection has synced", () => {

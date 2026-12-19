@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { findAlerts } from "@/lib/finance/alerts";
+import { consentAlerts } from "@/lib/finance/consent";
 import type { AlertType, VaultPush } from "@/lib/notifications/push";
 import { alertHref } from "@/lib/notifications/alert-links";
 import { isWithinQuietHours } from "@/lib/notifications/quiet-hours";
@@ -41,7 +42,7 @@ export async function runNotifications({ db, now: clock, send, pushAlerts, pushR
   for (const userId of users) {
     const data = await loadFinance(db, userId, now);
 
-    const found = findAlerts(data, now);
+    const found = [...findAlerts(data, now), ...consentAlerts(data.items, now, data.settings.timeZone)];
     if (found.length > 0) {
       // One batch; the unique (user_id, type, dedupe_key) skips alerts that already exist.
       const inserted = must(

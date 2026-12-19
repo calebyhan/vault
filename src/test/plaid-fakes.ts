@@ -54,6 +54,7 @@ type Page = Pick<Plaid.TransactionsSyncResponse, "added" | "modified" | "removed
 export class FakePlaid implements PlaidPort {
   pages = new Map<string, Page | Error | (() => Page | Error)>();
   accounts: Plaid.AccountBase[] = [plaidAccount()];
+  consentExpiresAt: string | null = null;
   calls: string[] = [];
   delayMs = 0;
   failNext: Record<string, Error> = {};
@@ -79,7 +80,7 @@ export class FakePlaid implements PlaidPort {
     this.calls.push("accounts");
     this.take("accounts");
     await this.maybeDelay();
-    return this.accounts;
+    return { accounts: this.accounts, consentExpiresAt: this.consentExpiresAt };
   }
 
   async syncTransactions(_token: string, cursor: string | null) {
