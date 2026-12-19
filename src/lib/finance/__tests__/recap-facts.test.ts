@@ -38,6 +38,7 @@ describe("recapFacts: the week of Dec 14 (flight and textbooks)", () => {
     expect(facts.baselineWeeks).toBe(8);
     expect(facts.baselineCents).toBe(10_330); // (8 × 103.30 + 25.99 − 25.99 refunded) / 8
     expect(facts.recurringCents).toBe(0);
+    expect(facts.everydayCents).toBe(46_363);
     expect(facts.vsBaseline).toEqual({ deltaCents: 36_033, pct: 349 });
   });
 
@@ -95,7 +96,7 @@ describe("recapFacts: other weeks of the scenario", () => {
       totalCents: 38_800,
       sources: [{ source: "Campus Dining Payroll", cents: 38_800, date: "2026-12-11" }],
     });
-    expect(facts.notes).toEqual(["baseline: 7 weeks"]);
+    expect(facts.notes).toEqual(["Usual amounts are based on 7 weeks so far."]);
   });
 
   it("Nov 30: Notion is a new subscription, and money from a person is never named", () => {
@@ -103,6 +104,7 @@ describe("recapFacts: other weeks of the scenario", () => {
     expect(facts.subscriptions.newStreams).toEqual([{ name: "Notion", cents: 1_000, date: "2026-12-05" }]);
     expect(facts.spentCents).toBe(15_830); // 103.30 + phone 45 + Notion 10
     expect(facts.recurringCents).toBe(5_500);
+    expect(facts.everydayCents).toBe(10_330);
     expect(facts.byCategory.map((c) => c.category)).toEqual(["FOOD_AND_DRINK"]); // the headphones and their refund net to zero
     expect(facts.income.sources).toEqual([{ source: "a Zelle transfer", cents: 30_000, date: "2026-12-01" }]);
     expect(JSON.stringify(facts)).not.toMatch(/DOE/i);
@@ -138,7 +140,7 @@ describe("recapFacts: other weeks of the scenario", () => {
     expect(facts.baselineCents).toBeNull();
     expect(facts.vsBaseline).toBeNull();
     expect(facts.byCategory[0]).toMatchObject({ category: "FOOD_AND_DRINK", cents: 10_330, baselineCents: null, deltaCents: null, pct: null });
-    expect(facts.notes).toEqual(["no earlier weeks to compare with"]);
+    expect(facts.notes).toEqual(["This is the first week of history, so there's nothing to compare with yet."]);
   });
 
   it("one earlier week: a baseline, but no comparison", () => {
@@ -146,7 +148,7 @@ describe("recapFacts: other weeks of the scenario", () => {
     expect(facts.baselineWeeks).toBe(1);
     expect(facts.baselineCents).toBe(10_330);
     expect(facts.vsBaseline).toBeNull();
-    expect(facts.notes).toEqual(["baseline: 1 week"]);
+    expect(facts.notes).toEqual(["Usual amounts are based on 1 week so far."]);
   });
 
   it("uses historyStart over the loaded rows, so a query window doesn't shrink the baseline", () => {
@@ -154,8 +156,8 @@ describe("recapFacts: other weeks of the scenario", () => {
   });
 
   it("passes eligibility notes through after its own", () => {
-    const facts = recapFacts(input({ notes: ["Amex hasn't synced since Thu"] }), "2026-12-07");
-    expect(facts.notes).toEqual(["baseline: 7 weeks", "Amex hasn't synced since Thu"]);
+    const facts = recapFacts(input({ notes: ["Amex hasn't synced since Thursday."] }), "2026-12-07");
+    expect(facts.notes).toEqual(["Usual amounts are based on 7 weeks so far.", "Amex hasn't synced since Thursday."]);
   });
 
   it("refuses a week that doesn't start on Monday", () => {

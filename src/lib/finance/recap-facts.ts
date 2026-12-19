@@ -28,7 +28,7 @@ export type RecapInput = {
   aliases: Map<string, string>;
   /** The user's earliest transaction date; the loaded rows may be a window. Null: use the rows. */
   historyStart: string | null;
-  /** From eligibility, e.g. "Amex hasn't synced since Thu". */
+  /** From eligibility, as sentences: "Amex hasn't synced since Thursday." */
   notes: string[];
 };
 
@@ -50,6 +50,8 @@ export type RecapFacts = {
   spentCents: number;
   /** The part of spentCents that was charges from recurring streams (bills and subscriptions). */
   recurringCents: number;
+  /** spentCents − recurringCents: what the baseline compares. */
+  everydayCents: number;
   baselineWeeks: number;
   /** Weekly average of everyday spending (recurring charges left out), so a rent week isn't a swing. */
   baselineCents: number | null;
@@ -242,8 +244,9 @@ export function recapFacts(input: RecapInput, weekStart: string): RecapFacts {
     .sort((a, b) => a.date.localeCompare(b.date) || a.card.localeCompare(b.card));
 
   const notes: string[] = [];
-  if (baselineWeeks === 0) notes.push("no earlier weeks to compare with");
-  else if (baselineWeeks < BASELINE_WEEKS) notes.push(`baseline: ${baselineWeeks} week${baselineWeeks === 1 ? "" : "s"}`);
+  // Sentences, so the template and the model can use them as they are.
+  if (baselineWeeks === 0) notes.push("This is the first week of history, so there's nothing to compare with yet.");
+  else if (baselineWeeks < BASELINE_WEEKS) notes.push(`Usual amounts are based on ${baselineWeeks} week${baselineWeeks === 1 ? "" : "s"} so far.`);
   notes.push(...input.notes);
 
   return {
@@ -251,6 +254,7 @@ export function recapFacts(input: RecapInput, weekStart: string): RecapFacts {
     weekEnd,
     spentCents,
     recurringCents,
+    everydayCents,
     baselineWeeks,
     baselineCents,
     vsBaseline,

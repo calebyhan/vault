@@ -17,6 +17,7 @@ function facts(overrides: Partial<RecapFacts> = {}): RecapFacts {
     weekEnd: "2026-12-13",
     spentCents: 10_000,
     recurringCents: 0,
+    everydayCents: 10_000,
     baselineWeeks: 8,
     baselineCents: 10_000,
     vsBaseline: { deltaCents: 0, pct: 0 },
