@@ -2,9 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { displayBalanceCents } from "@/lib/finance/accounts";
 import { toCents } from "@/lib/finance/money";
 import type { SnapshotPoint } from "@/lib/finance/net-worth";
+import type { AccountType } from "@/lib/finance/types";
 import { addDateKeyDays, safeTimeZone, zonedDateKey } from "@/lib/time-zone";
+import { balanceHistory, holdingsView, type BalanceHistory, type HoldingInput, type HoldingsView } from "@/lib/views/account-sheet";
 import { buildAccountsFinance, type AccountsFinance } from "@/lib/views/accounts-finance";
-import { loadFinance } from "./finance";
+import { fetchAll, loadFinance } from "./finance";
 import { syncedLabel } from "@/lib/format/synced";
 import { slotDecision, type SlotDecision } from "@/lib/plaid/item-guard";
 
@@ -44,7 +46,8 @@ export type AccountsView = {
     name: string;
     needsRepair: boolean;
     syncState: string;
-    accounts: { id: string; label: string; balanceCents: number | null; spendingCash: boolean }[];
+    accounts: { id: string; label: string; mask: string | null; balanceCents: number | null; spendingCash: boolean }[];
+    hidden: { id: string; label: string; mask: string | null; balanceCents: number | null; spendingCash: boolean }[];
     hiddenCount: number;
   }[];
 };
@@ -88,6 +91,14 @@ export async function getAccountsView(supabase: SupabaseClient, nowMs: number): 
     return list;
   });
 
+  const row = (a: AccountRow) => ({
+    id: a.id,
+    label: `${a.display_name ?? a.name ?? "Account"}${a.mask ? ` ${a.mask}` : ""}`,
+    mask: a.mask,
+    balanceCents: displayBalanceCents(a),
+    spendingCash: a.is_spending_cash,
+  });
+
   return {
     // Every row counts, revoked included: the slot meter is the Trial plan's lifetime budget.
     slot: slotDecision(allItems.length),
@@ -100,12 +111,8 @@ export async function getAccountsView(supabase: SupabaseClient, nowMs: number): 
         name: item.institution_name,
         needsRepair: item.status === "needs_repair",
         syncState: item.status === "needs_repair" ? "Needs reconnecting" : syncedLabel(item.last_synced_at, nowMs, timeZone),
-        accounts: visible.map((a) => ({
-          id: a.id,
-          label: `${a.display_name ?? a.name ?? "Account"}${a.mask ? ` ${a.mask}` : ""}`,
-          balanceCents: displayBalanceCents(a),
-          spendingCash: a.is_spending_cash,
-        })),
+        accounts: visible.map(row),
+        hidden: rows.filter((a) => a.hidden).map(row),
         hiddenCount: rows.length - visible.length,
       };
     }),
@@ -134,4 +141,88 @@ export async function getAccountsFinance(db: SupabaseClient, userId: string, now
     availableCents: toCents(r.available_balance as number | null),
   }));
   return buildAccountsFinance(data, points, now);
+}
+
+export type AccountDetails = {
+  officialName: string | null;
+  plaidName: string | null;
+  displayName: string | null;
+  subtype: string | null;
+  type: AccountType;
+  currentCents: number | null;
+  availableCents: number | null;
+  history: BalanceHistory | null;
+  holdings: HoldingsView | null;
+};
+
+const HISTORY_DAYS = 180;
+const ACCOUNT_TYPES = new Set(["depository", "credit", "loan", "investment"]);
+
+/** What each account's sheet shows: names, balances, up to 180 days of history, and holdings. */
+export async function getAccountDetails(db: SupabaseClient, userId: string, now: Date): Promise<Map<string, AccountDetails>> {
+  const from = addDateKeyDays(zonedDateKey(now, "America/New_York"), -HISTORY_DAYS);
+  const [accounts, snapshots, holdings] = await Promise.all([
+    db.from("accounts").select("id, name, official_name, display_name, type, subtype, current_balance, available_balance").eq("user_id", userId),
+    fetchAll("snapshots", (a, b) =>
+      db
+        .from("balance_snapshots")
+        .select("account_id, snapshot_date, current_balance, available_balance")
+        .eq("user_id", userId)
+        .gte("snapshot_date", from)
+        .order("snapshot_date")
+        .order("account_id")
+        .range(a, b)
+    ),
+    db.from("holdings").select("account_id, quantity, cost_basis, institution_value, securities(name, ticker, close_price_as_of)").eq("user_id", userId),
+  ]);
+  if (accounts.error || holdings.error) throw new Error(`Couldn't load account details: ${(accounts.error ?? holdings.error)!.message}`);
+
+  const historyBy = new Map<string, SnapshotPoint[]>();
+  for (const r of snapshots) {
+    const id = String(r.account_id);
+    historyBy.set(id, [
+      ...(historyBy.get(id) ?? []),
+      { accountId: id, date: String(r.snapshot_date), currentCents: toCents(r.current_balance as number | null), availableCents: toCents(r.available_balance as number | null) },
+    ]);
+  }
+  const holdingsBy = new Map<string, HoldingInput[]>();
+  for (const h of (holdings.data ?? []) as unknown as {
+    account_id: string;
+    quantity: number | null;
+    cost_basis: number | null;
+    institution_value: number | null;
+    securities: { name: string | null; ticker: string | null; close_price_as_of: string | null } | null;
+  }[]) {
+    holdingsBy.set(h.account_id, [
+      ...(holdingsBy.get(h.account_id) ?? []),
+      {
+        name: h.securities?.name ?? h.securities?.ticker ?? "Holding",
+        ticker: h.securities?.ticker ?? null,
+        quantity: h.quantity === null ? null : Number(h.quantity),
+        valueCents: toCents(h.institution_value) ?? 0,
+        costBasisCents: toCents(h.cost_basis),
+        priceAsOf: h.securities?.close_price_as_of ?? null,
+      },
+    ]);
+  }
+
+  return new Map(
+    (accounts.data ?? []).map((a) => {
+      const type = (ACCOUNT_TYPES.has(String(a.type)) ? a.type : "other") as AccountType;
+      return [
+        String(a.id),
+        {
+          officialName: (a.official_name as string | null) ?? null,
+          plaidName: (a.name as string | null) ?? null,
+          displayName: (a.display_name as string | null) ?? null,
+          subtype: (a.subtype as string | null) ?? null,
+          type,
+          currentCents: toCents(a.current_balance as number | null),
+          availableCents: toCents(a.available_balance as number | null),
+          history: balanceHistory(historyBy.get(String(a.id)) ?? [], type),
+          holdings: type === "investment" ? holdingsView(holdingsBy.get(String(a.id)) ?? []) : null,
+        },
+      ];
+    })
+  );
 }

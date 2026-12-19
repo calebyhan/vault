@@ -70,8 +70,9 @@ select throws_ok('select count(*) from notification_preferences', '42501', null,
 -- As the service role (cron, push delivery).
 reset role;
 set local role service_role;
-select is((select count(*)::int from push_subscriptions), 3, 'the service role sees every subscription');
-select is((select count(*)::int from notification_preferences), 2, 'the service role sees every preferences row');
+-- Scoped to this test's users: a local database may also hold the E2E users' rows.
+select is((select count(*)::int from push_subscriptions where user_id::text like 'aaaaaaaa-%'), 3, 'the service role sees every subscription');
+select is((select count(*)::int from notification_preferences where user_id::text like 'aaaaaaaa-%'), 2, 'the service role sees every preferences row');
 
 select * from finish();
 rollback;

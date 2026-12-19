@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { configuredRecapLlm } from "@/lib/ai/configured";
+import { loggedRecapLlm } from "@/lib/jobs/ai-usage";
 import { runRecaps } from "@/lib/jobs/recap";
 import { createAdminClient, getSession } from "@/lib/supabase/server";
 
@@ -36,8 +36,9 @@ export async function regenerateRecap(weekStart: string): Promise<{ ok: boolean 
   const parsed = WeekStart.safeParse(weekStart);
   if (!parsed.success) return { ok: false };
   try {
+    const db = createAdminClient();
     const done = await runRecaps(
-      { db: createAdminClient(), now: () => new Date(), llm: configuredRecapLlm() },
+      { db, now: () => new Date(), llm: loggedRecapLlm(db) },
       { userId: user.id, weekStart: parsed.data, regenerate: true }
     );
     revalidatePath("/home");

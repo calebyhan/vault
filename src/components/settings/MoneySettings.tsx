@@ -108,7 +108,7 @@ export function SettingsForm({ values, timeZones }: { values: SettingsValues; ti
   );
 }
 
-function Switch({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+export function Switch({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 border-b border-rule-soft py-2 last:border-b-0">
       <span className="text-body">{label}</span>
@@ -159,6 +159,7 @@ const ALERT_LABELS: [string, string][] = [
   ["large_charge", "Large charge"],
   ["possible_duplicate", "Possible duplicate charge"],
   ["connection_broken", "A bank needs reconnecting"],
+  ["weekly_recap", "Weekly recap on Monday"],
 ];
 
 /** A push switch per alert type. Alerts still appear on Home when their push is off. */
