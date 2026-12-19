@@ -77,12 +77,13 @@ test.describe("accounts tab (the seeded scenario plus a broken connection)", () 
     let sheet = await openSheet(page, "Checking 2210");
     await sheet.getByLabel("Name").fill("Everyday");
     await sheet.getByRole("button", { name: "Save" }).click();
-    await expect(sheet.getByRole("status")).toHaveText("Renamed.");
+    // The open sheet takes the new name as soon as the rename lands.
+    await expect(page.getByRole("dialog", { name: "Everyday 2210" }).getByRole("status")).toHaveText("Renamed.");
     await page.reload();
     sheet = await openSheet(page, "Everyday 2210");
     await sheet.getByLabel("Name").fill("");
     await sheet.getByRole("button", { name: "Save" }).click();
-    await expect(sheet.getByRole("status")).toHaveText("Renamed.");
+    await expect(page.getByRole("dialog", { name: "Checking 2210" }).getByRole("status")).toHaveText("Renamed.");
     await page.reload();
     await expect(page.getByRole("button", { name: /^Checking 2210/ })).toBeVisible();
   });

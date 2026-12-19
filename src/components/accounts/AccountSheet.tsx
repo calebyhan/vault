@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { useActionState, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { setDisplayName, setHidden } from "@/app/(tabs)/accounts/actions";
 import { setSpendingCash } from "@/app/(tabs)/settings/actions";
 import { Amount } from "@/components/money/Amount";
@@ -42,7 +42,11 @@ export function AccountSheet({ accountId, label, mask, spendingCash, hidden, det
       setMessage(result.ok ? done : "Didn’t save. Try again.");
     });
 
-  const rename = (formData: FormData) => save(() => setDisplayName(accountId, String(formData.get("name") ?? "")), () => undefined, "Renamed.");
+  // A form action of its own (not a transition started inside one): its result is the message.
+  const [renamed, rename, renaming] = useActionState(async (_prev: string, formData: FormData) => {
+    const result = await setDisplayName(accountId, String(formData.get("name") ?? ""));
+    return result.ok ? "Renamed." : "Didn’t save. Try again.";
+  }, "");
 
   return (
     <>
@@ -73,7 +77,7 @@ export function AccountSheet({ accountId, label, mask, spendingCash, hidden, det
               className="mt-1 block min-h-11 w-full rounded-[10px] border border-button-edge bg-ground px-3 text-body"
             />
           </div>
-          <button type="submit" disabled={pending} className={BUTTON}>
+          <button type="submit" disabled={pending || renaming} className={BUTTON}>
             Save
           </button>
         </form>
@@ -90,7 +94,7 @@ export function AccountSheet({ accountId, label, mask, spendingCash, hidden, det
 
         <AccountSwitches accountId={accountId} cashAccount={details.type === "depository"} spendingCash={spendingCash} hidden={hidden} pending={pending} save={save} />
         <p role="status" className="mt-1 min-h-5 text-secondary text-ink-soft">
-          {message}
+          {message || renamed}
         </p>
 
         <Link href={`/activity?account=${accountId}`} className="mt-2 inline-flex min-h-11 items-center text-body font-medium text-intaglio underline decoration-1 underline-offset-4">
