@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LinkInstitution, ReconnectButton, SyncNowButton } from "@/components/accounts/AccountActions";
-import { AccountSheet } from "@/components/accounts/AccountSheet";
+import { AccountRowButton, AccountSheet } from "@/components/accounts/AccountSheet";
 import { TabPage } from "@/components/layout/TabPage";
 import { Amount } from "@/components/money/Amount";
 import { getAccountDetails, getAccountsFinance, getAccountsView, type AccountDetails, type AccountsView } from "@/lib/queries/accounts";
@@ -45,7 +45,7 @@ function CardState({ card }: { card: CardView }) {
 type Row = AccountsView["institutions"][number]["accounts"][number];
 
 /** One account row, as the button that opens its sheet. */
-function AccountRow({ account, card, details, hidden }: { account: Row; card: CardView | undefined; details: AccountDetails | undefined; hidden: boolean }) {
+function AccountRow({ account, card, details }: { account: Row; card: CardView | undefined; details: AccountDetails | undefined }) {
   const content = (
     <span className="flex items-baseline justify-between gap-4">
       <span className="min-w-0">
@@ -65,11 +65,7 @@ function AccountRow({ account, card, details, hidden }: { account: Row; card: Ca
     </span>
   );
   if (!details) return <div className="py-3">{content}</div>;
-  return (
-    <AccountSheet accountId={account.id} label={account.label} mask={account.mask} spendingCash={account.spendingCash} hidden={hidden} details={details}>
-      {content}
-    </AccountSheet>
-  );
+  return <AccountRowButton accountId={account.id}>{content}</AccountRowButton>;
 }
 
 export default async function AccountsPage() {
@@ -118,7 +114,7 @@ export default async function AccountsPage() {
           <ul className="mt-3 flex flex-col">
             {inst.accounts.map((account) => (
               <li key={account.id} className="border-b border-rule-soft last:border-b-0">
-                <AccountRow account={account} card={finance?.cards.get(account.id)} details={details?.get(account.id)} hidden={false} />
+                <AccountRow account={account} card={finance?.cards.get(account.id)} details={details?.get(account.id)} />
               </li>
             ))}
             {inst.hiddenCount > 0 && (
@@ -130,7 +126,7 @@ export default async function AccountsPage() {
                   <ul>
                     {inst.hidden.map((account) => (
                       <li key={account.id} className="border-b border-rule-soft last:border-b-0">
-                        <AccountRow account={account} card={undefined} details={details?.get(account.id)} hidden />
+                        <AccountRow account={account} card={undefined} details={details?.get(account.id)} />
                       </li>
                     ))}
                   </ul>
@@ -140,6 +136,16 @@ export default async function AccountsPage() {
           </ul>
         </section>
       ))}
+
+      {/* Every account's sheet, in one stable list (see AccountSheet). */}
+      {details &&
+        view.institutions
+          .flatMap((inst) => [...inst.accounts.map((a) => ({ a, hidden: false })), ...inst.hidden.map((a) => ({ a, hidden: true }))])
+          .sort((x, y) => x.a.id.localeCompare(y.a.id))
+          .map(({ a, hidden }) => {
+            const d = details.get(a.id);
+            return d ? <AccountSheet key={a.id} accountId={a.id} label={a.label} mask={a.mask} spendingCash={a.spendingCash} hidden={hidden} details={d} /> : null;
+          })}
 
       <section aria-label="Connections" className="mt-10 border-t border-rule pt-6">
         <p className="text-secondary text-ink-soft">{view.slot.meter}</p>

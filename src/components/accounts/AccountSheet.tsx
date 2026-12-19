@@ -21,15 +21,32 @@ type Props = {
   spendingCash: boolean;
   hidden: boolean;
   details: AccountDetails;
-  /** The row as the list shows it; tapping it opens the sheet. */
-  children: ReactNode;
 };
 
-/** The account sheet (plan: Account sheet): name, details, switches, See transactions, history, holdings. */
-export function AccountSheet({ accountId, label, mask, spendingCash, hidden, details, children }: Props) {
+const sheetId = (accountId: string) => `account-sheet-${accountId}`;
+
+/** An account row as a button that opens its sheet. The sheet lives elsewhere (see AccountSheet). */
+export function AccountRowButton({ accountId, children }: { accountId: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => (document.getElementById(sheetId(accountId)) as HTMLDialogElement | null)?.showModal()}
+      className="block w-full py-3 text-left"
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * The account sheet (plan: Account sheet): name, details, switches, See transactions, history, holdings.
+ * Every sheet is rendered in one list keyed by account, apart from the rows: hiding an account moves
+ * its row into "hidden accounts", and the open sheet (with its "Saved.") must not unmount with it.
+ */
+export function AccountSheet({ accountId, label, mask, spendingCash, hidden, details }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const nameId = useId();
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -50,11 +67,8 @@ export function AccountSheet({ accountId, label, mask, spendingCash, hidden, det
 
   return (
     <>
-      <button type="button" onClick={() => dialogRef.current?.showModal()} className="block w-full py-3 text-left">
-        {children}
-      </button>
-
       <dialog
+        id={sheetId(accountId)}
         ref={dialogRef}
         aria-labelledby={titleId}
         className="sheet m-0 mt-auto max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-rule bg-raised p-6 text-ink backdrop:bg-ink/30 sm:m-auto sm:max-w-md sm:rounded-2xl"
@@ -63,34 +77,9 @@ export function AccountSheet({ accountId, label, mask, spendingCash, hidden, det
           {label}
         </h2>
 
-        <form action={rename} className="mt-4 flex items-end gap-3">
-          <div className="min-w-0 flex-1">
-            <label htmlFor={nameId} className="text-secondary text-ink-soft">
-              Name
-            </label>
-            <input
-              id={nameId}
-              name="name"
-              defaultValue={details.displayName ?? ""}
-              placeholder={details.plaidName ?? "Account"}
-              maxLength={60}
-              className="mt-1 block min-h-11 w-full rounded-[10px] border border-button-edge bg-ground px-3 text-body"
-            />
-          </div>
-          <button type="submit" disabled={pending || renaming} className={BUTTON}>
-            Save
-          </button>
-        </form>
+        <RenameForm action={rename} displayName={details.displayName} plaidName={details.plaidName} disabled={pending || renaming} />
 
-        <dl className="mt-4 text-body">
-          {details.officialName && <Detail term="Bank’s name" value={details.officialName} />}
-          {mask && <Detail term="Ends in" value={mask} />}
-          <Detail term="Type" value={details.subtype ? capitalize(details.subtype) : (TYPE_LABELS[details.type] ?? "Account")} />
-          {details.currentCents !== null && <Detail term="Current balance" value={<Amount cents={details.currentCents} />} />}
-          {details.type === "depository" && details.availableCents !== null && details.availableCents !== details.currentCents && (
-            <Detail term="Available" value={<Amount cents={details.availableCents} />} />
-          )}
-        </dl>
+        <AccountFacts details={details} mask={mask} />
 
         <AccountSwitches accountId={accountId} cashAccount={details.type === "depository"} spendingCash={spendingCash} hidden={hidden} pending={pending} save={save} />
         <p role="status" className="mt-1 min-h-5 text-secondary text-ink-soft">
@@ -109,6 +98,44 @@ export function AccountSheet({ accountId, label, mask, spendingCash, hidden, det
         </button>
       </dialog>
     </>
+  );
+}
+
+function RenameForm({ action, displayName, plaidName, disabled }: { action: (formData: FormData) => void; displayName: string | null; plaidName: string | null; disabled: boolean }) {
+  const nameId = useId();
+  return (
+    <form action={action} className="mt-4 flex items-end gap-3">
+      <div className="min-w-0 flex-1">
+        <label htmlFor={nameId} className="text-secondary text-ink-soft">
+          Name
+        </label>
+        <input
+          id={nameId}
+          name="name"
+          defaultValue={displayName ?? ""}
+          placeholder={plaidName ?? "Account"}
+          maxLength={60}
+          className="mt-1 block min-h-11 w-full rounded-[10px] border border-button-edge bg-ground px-3 text-body"
+        />
+      </div>
+      <button type="submit" disabled={disabled} className={BUTTON}>
+        Save
+      </button>
+    </form>
+  );
+}
+
+/** The bank's name, the last 4, the type and the balances. */
+function AccountFacts({ details, mask }: { details: AccountDetails; mask: string | null }) {
+  const showAvailable = details.type === "depository" && details.availableCents !== null && details.availableCents !== details.currentCents;
+  return (
+    <dl className="mt-4 text-body">
+      {details.officialName && <Detail term="Bank’s name" value={details.officialName} />}
+      {mask && <Detail term="Ends in" value={mask} />}
+      <Detail term="Type" value={details.subtype ? capitalize(details.subtype) : (TYPE_LABELS[details.type] ?? "Account")} />
+      {details.currentCents !== null && <Detail term="Current balance" value={<Amount cents={details.currentCents} />} />}
+      {showAvailable && <Detail term="Available" value={<Amount cents={details.availableCents!} />} />}
+    </dl>
   );
 }
 
