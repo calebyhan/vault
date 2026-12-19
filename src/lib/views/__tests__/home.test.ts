@@ -30,8 +30,13 @@ describe("buildHome on the scenario", () => {
   const home = buildHome(data(), [], s.now);
   if (home.kind !== "ready") throw new Error("expected a ready home");
 
-  it("says when the oldest connection last synced", () => {
-    expect(home.status).toEqual({ text: "Synced 12 min ago", banners: [] });
+  it("says when the oldest connection last synced, and carries that time (the runway strip refills when it changes)", () => {
+    expect(home.status).toEqual({ text: "Synced 12 min ago", syncedAt: "2026-12-18T16:48:00Z", banners: [] });
+  });
+
+  it("has no sync time until every working connection has synced", () => {
+    const fresh = buildHome(data({ items: [item({}), item({ id: "new", lastSyncedAt: null })] }), [], s.now);
+    expect(fresh).toMatchObject({ status: { text: "Not synced yet", syncedAt: null } });
   });
 
   it("leads with safe to spend in whole dollars and how long it lasts", () => {

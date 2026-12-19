@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signInAs } from "./support/auth";
 import { expectNoSeriousA11yViolations } from "./support/axe";
+import { createClient } from "@supabase/supabase-js";
 import { E2E } from "./support/constants";
 
 // Home on the seeded scenario, moved so its "now" is today: safe to spend is $1,013.58 on any date
@@ -68,5 +69,58 @@ test.describe("home (the seeded scenario)", () => {
     await expect(page).toHaveURL(/merchant=campus\+bookstore/);
     await expect(page.getByRole("button", { name: /^Campus Bookstore\s*,/ })).toHaveCount(2);
     await expect(page.getByText("2 matching transactions")).toBeVisible();
+  });
+
+  test.describe("sync from the status line", () => {
+    // The fake sync below is a client fetch; with the service worker in control, page.route wouldn't see it.
+    test.use({ serviceWorkers: "block" });
+
+    test("tapping 'Synced …' syncs, says what came in, and the runway strip fills again", async ({ page }) => {
+      await page.goto("/home");
+      const control = page.getByRole("button", { name: /^Synced .+ Sync now$/ });
+      await expect(control).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+
+      // Mark a tick, so a remount (the refill) is visible as the mark disappearing.
+      await page.locator(".runway-tick").first().evaluate((el) => el.setAttribute("data-before-sync", ""));
+
+      // E2E never calls Plaid: the sync route is faked, and the fake moves the seeded connections'
+      // sync time forward the way a real sync would, so the refreshed Home sees a new sync.
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route("**/api/plaid/sync", async (route) => {
+        await held;
+        const admin = createClient(E2E.supabaseUrl, E2E.secretKey, { auth: { persistSession: false } });
+        await admin.from("plaid_items").update({ last_synced_at: new Date().toISOString() }).eq("user_id", E2E.allowedUser.id).eq("status", "ok");
+        await route.fulfill({
+          json: { ok: true, results: [{ itemId: "x", institution: "Chase", refreshed: true, outcome: "synced", added: 2 }] },
+        });
+      });
+
+      await control.click();
+      await expect(page.getByRole("button", { name: /Syncing…$/ })).toBeDisabled();
+      release();
+      await expect(page.getByRole("status").filter({ hasText: "Synced. 2 new transactions." })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Synced just now Sync now" })).toBeVisible();
+      await expect(page.locator(".runway-tick[data-before-sync]")).toHaveCount(0);
+      await expect(page.locator(".runway-tick").first()).toBeVisible();
+    });
+
+    test("a bank that fails is named, not reported as synced", async ({ page }) => {
+      await page.goto("/home");
+      await page.route("**/api/plaid/sync", (route) =>
+        route.fulfill({
+          json: {
+            ok: true,
+            results: [
+              { itemId: "a", institution: "Chase", refreshed: false, outcome: "synced", added: 0 },
+              { itemId: "b", institution: "American Express", refreshed: false, outcome: "error", added: 0 },
+            ],
+          },
+        })
+      );
+      await page.getByRole("button", { name: /Sync now$/ }).click();
+      await expect(page.getByRole("status").filter({ hasText: "American Express didn’t sync. It’ll try again on its own." })).toBeVisible();
+    });
   });
 });

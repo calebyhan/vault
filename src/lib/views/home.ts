@@ -13,7 +13,8 @@ import { addDateKeyDays, dateKeyDayDiff } from "@/lib/time-zone";
 // exactly what the page shows, so the page only renders.
 
 export type Banner = { itemId: string; institution: string; text: string; action: "repair" | "add" | null };
-export type Status = { text: string; banners: Banner[] };
+/** `syncedAt`: the oldest working connection's last sync, the moment `text` describes. */
+export type Status = { text: string; syncedAt: string | null; banners: Banner[] };
 export type ComingUp = { date: string; label: string; amountCents: number; kind: "bill" | "card" };
 /** `href`: where the alert can be acted on; null when that would only be Home again. */
 export type AttentionItem = { id: string; type: string; title: string; body: string; createdAt: string; href: string | null };
@@ -54,7 +55,7 @@ function status(items: FinItem[], now: Date, timeZone: string): Status {
   // A broken connection already has its banner; the line reports the working ones.
   const synced = items.filter((i) => i.status === "ok").map((i) => i.lastSyncedAt);
   const oldest = synced.includes(null) ? null : synced.sort()[0];
-  return { text: syncedLabel(oldest, now.getTime(), timeZone), banners };
+  return { text: syncedLabel(oldest, now.getTime(), timeZone), syncedAt: oldest ?? null, banners };
 }
 
 function attention(rows: AlertRow[]): AttentionItem[] {

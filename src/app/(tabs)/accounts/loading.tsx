@@ -1,5 +1,12 @@
 import { Bar, SectionSkeleton, TabLoading } from "@/components/layout/Skeleton";
 
+/** Net worth's three rows, each label's placeholder sized like it. */
+const NET_WORTH_ROWS = [
+  ["cash", "w-12"],
+  ["investments", "w-24"],
+  ["owed", "w-28"],
+] as const;
+
 // Accounts while it loads: net worth and its three rows, then institution groups.
 export default function AccountsLoading() {
   return (
@@ -9,8 +16,8 @@ export default function AccountsLoading() {
         <Bar className="mt-2 h-10 w-44" />
         <Bar className="mt-2 h-3.5 w-36" />
         <div className="mt-4 max-w-sm">
-          {["w-12", "w-24", "w-28"].map((w, i) => (
-            <div key={i} className="flex justify-between py-1.5">
+          {NET_WORTH_ROWS.map(([row, w]) => (
+            <div key={row} className="flex justify-between py-1.5">
               <Bar className={`h-4 ${w}`} />
               <Bar className="h-4 w-20" />
             </div>

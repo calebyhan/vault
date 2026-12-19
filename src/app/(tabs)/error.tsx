@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import { isActiveTab, TABS } from "@/components/nav/tabs";
 import { tabErrorView } from "@/lib/views/tab-error";
 
@@ -28,12 +28,15 @@ export default function TabError({ error, retry }: { error: unknown; retry: () =
     console.error(error);
   }, [error]);
 
-  // Offline: try again by itself once the connection is back.
+  // Offline: try again by itself once the connection is back. One listener while offline,
+  // whatever `retry`'s identity does between renders.
+  const retryNow = useEffectEvent(() => retry());
   useEffect(() => {
     if (!view.retryOnReconnect) return;
-    window.addEventListener("online", retry, { once: true });
-    return () => window.removeEventListener("online", retry);
-  }, [view.retryOnReconnect, retry]);
+    const onOnline = () => retryNow();
+    window.addEventListener("online", onOnline, { once: true });
+    return () => window.removeEventListener("online", onOnline);
+  }, [view.retryOnReconnect]);
 
   return (
     <div className="page-shell">

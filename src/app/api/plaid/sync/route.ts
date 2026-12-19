@@ -9,7 +9,7 @@ import { createAdminClient, getSession } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-// "Sync now" (Accounts tab): ask each bank for fresh data (once an hour per Item), then run
+// "Sync now" (Home's status line and Accounts): ask each bank for fresh data (once an hour per Item), then run
 // syncItem for whatever Plaid already has. New data from the refresh arrives later through the
 // usual SYNC_UPDATES_AVAILABLE webhook.
 export async function POST() {
@@ -19,7 +19,7 @@ export async function POST() {
   const db = createAdminClient();
   const { data: items, error } = await db
     .from("plaid_items")
-    .select("id, products, refresh_requested_at")
+    .select("id, institution_name, products, refresh_requested_at")
     .eq("user_id", user.id)
     .neq("status", "revoked");
   if (error) return NextResponse.json({ error: "Couldn’t load connections" }, { status: 500 });
@@ -45,7 +45,7 @@ export async function POST() {
         }
       }
       const result = await syncItem(item.id, deps);
-      return { itemId: item.id, refreshed, outcome: result.outcome, added: result.added };
+      return { itemId: item.id, institution: String(item.institution_name), refreshed, outcome: result.outcome, added: result.added };
     })
   );
 
