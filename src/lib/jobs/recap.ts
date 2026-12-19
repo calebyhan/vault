@@ -16,6 +16,8 @@ import { loadFinance } from "@/lib/queries/finance";
 
 export type RecapDeps = { db: SupabaseClient; now: () => Date; llm: RecapLlm | null };
 /** weekStart: a manual run for that week. regenerate: the card's Regenerate, limited per week. */
+// A server-only type (the cron tick and the session-checked Regenerate action), not a client write.
+// react-doctor-disable-next-line react-doctor/supabase-client-owned-authz-field
 export type RecapRunOptions = { userId?: string; weekStart?: string; regenerate?: boolean };
 export type RecapRunResult = { userId: string; weekStart: string; status: "ready" | "incomplete"; source: "llm" | "template"; failure: string | null };
 

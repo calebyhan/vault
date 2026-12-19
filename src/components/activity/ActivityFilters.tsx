@@ -82,7 +82,7 @@ export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; 
   const flagCount = [filter.pending, filter.note, filter.ai].filter(Boolean).length;
 
   return (
-    <div role="search" aria-label="Search and filter transactions" className="mt-6">
+    <search aria-label="Search and filter transactions" className="mt-6 block">
       <label htmlFor="activity-search" className="sr-only">
         Search merchants, notes and amounts
       </label>
@@ -164,6 +164,6 @@ export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; 
           </Link>
         </p>
       )}
-    </div>
+    </search>
   );
 }

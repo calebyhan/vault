@@ -12,18 +12,19 @@ const RECHECK_INTERVAL_MS = 15000;
 async function probeConnectivity(): Promise<boolean> {
   if (typeof navigator !== "undefined" && !navigator.onLine) return false;
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
     await fetch("/manifest.json", {
       method: "HEAD",
       cache: "no-store",
       signal: controller.signal,
     });
-    clearTimeout(timeout);
     return true;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -32,6 +33,9 @@ export function OfflineBanner() {
   const [dismissed, setDismissed] = useState(false);
   const offlineRef = useRef(false);
 
+  // Not data loading: a connectivity probe tied to the online/offline events and a recheck timer,
+  // with no response body; `cancelled` drops a result that lands after unmount.
+  // react-doctor-disable-next-line react-doctor/no-fetch-in-effect
   useEffect(() => {
     let cancelled = false;
     let checking = false;

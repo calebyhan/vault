@@ -75,6 +75,8 @@ export async function runV1Import({ db, userId, v1Rows, write }: { db: SupabaseC
         pfc_confidence: r.pfcConfidence,
         source: "csv_v1",
       }));
+      // One chunk at a time on purpose: a failed chunk stops the import before the next is sent.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       written += (must("writing rows", await db.from("transactions").insert(chunk).select("id")) as unknown[]).length;
     }
   }
