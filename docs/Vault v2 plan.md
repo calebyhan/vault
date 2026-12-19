@@ -1074,6 +1074,11 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - [ ] Liabilities due dates and statement balances match the issuers’ sites
 
 **M3: Features.** TDD for `lib/finance` (`isSpending`, safe to spend, radar flags, alert triggers), then the Home tab, the Recurring tab, and the 15-minute notifications cron job with quiet hours.
+- **M3 status (Dec 18, 2026): built.**
+  - `lib/finance`: classifier, cadence, safe to spend and runway, radar, pace, net worth and card status, alert triggers, similarity matcher.
+  - The query boundary, plus the 15-minute notifications tick with quiet hours (alert pushes gated).
+  - Tabs: Home, Recurring and Activity; Accounts' net worth and card state; Settings' money and alert controls.
+  - **Moved to M4 polish:** the account sheet (rename, hide, See transactions, balance chart) and the Fidelity holdings sheet. Both are display-only additions to Accounts, and Settings already has the spending-cash toggles.
 - **Activity added to M3 (Dec 18, 2026).** No milestone listed the Activity tab, but its overrides (`spending_override`, `income_override`, category) feed `isSpending` and `isIncome`, and Gate B's income check needs them. So it's built at the end of M3.
 - *Decisions made while building `lib/finance` (Dec 18, 2026):*
   - **Own-transfer matching** pairs a `TRANSFER_IN` only with a `TRANSFER_OUT` or `LOAN_PAYMENTS` outflow of the same amount on another account within 3 days, each outflow used once. Matching any outflow would let a $300 purchase cancel a $300 deposit from my parents.
@@ -1097,6 +1102,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - TDD in this order: `recap-facts`, `rankHighlights`, the template, the validator, eligibility. Then `llm.ts`, the prompt, the recap check in the notifications tick, and the card.
 - AI categorization batches for low-confidence merchants.
 - Data export and the offline dashboard snapshot.
+- From M3: the account sheet (rename, hide, See transactions, balance chart once 30 days of snapshots exist) and the holdings sheet.
 - Done when: 4 real past weeks have been generated and read, and the template and LLM versions agree on every number.
 
 **After MVP: v1 history import.** A one-time script reads v1’s local `transactions.db`, maps each v1 card to a v2 account, and imports only rows dated before that account’s earliest Plaid transaction, as `source = 'csv_v1'`. v1’s categories map to PFC primaries. Rows that overlap Plaid’s range are dropped, which avoids duplicates without any matching logic.
