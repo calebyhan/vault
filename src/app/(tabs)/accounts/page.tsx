@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { LinkInstitution, ReconnectButton, SyncNowButton } from "@/components/accounts/AccountActions";
+import { AccountSheet } from "@/components/accounts/AccountSheet";
 import { TabPage } from "@/components/layout/TabPage";
 import { Amount } from "@/components/money/Amount";
-import { getAccountsFinance, getAccountsView } from "@/lib/queries/accounts";
+import { getAccountDetails, getAccountsFinance, getAccountsView, type AccountDetails, type AccountsView } from "@/lib/queries/accounts";
 import type { CardView } from "@/lib/views/accounts-finance";
 import { getSession } from "@/lib/supabase/server";
 
@@ -15,33 +16,64 @@ export const dynamic = "force-dynamic";
 async function loadView() {
   const { supabase, user } = await getSession();
   const now = new Date();
-  const [view, finance] = await Promise.all([
+  const [view, finance, details] = await Promise.all([
     getAccountsView(supabase, now.getTime()),
     user ? getAccountsFinance(supabase, user.id, now) : Promise.resolve(null),
+    user ? getAccountDetails(supabase, user.id, now) : Promise.resolve(null),
   ]);
-  return { view, finance };
+  return { view, finance, details };
 }
 
-/** Utilization against the limit, with a tick at the alert threshold. Warn only near statement close. */
+/** Utilization against the limit, with a tick at the alert threshold. Warn only near statement close. Spans: it sits inside the row's button. */
 function CardState({ card }: { card: CardView }) {
   return (
-    <div className="mt-1">
+    <span className="mt-1 block">
       {card.utilizationPct !== null && (
-        <div aria-hidden="true" className="relative mt-1 h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-tick-empty">
-          <div className={`h-full rounded-full ${card.warn ? "bg-warn" : "bg-intaglio"}`} style={{ width: `${Math.min(100, card.utilizationPct)}%` }} />
+        <span aria-hidden="true" className="relative mt-1 block h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-tick-empty">
+          <span className={`block h-full rounded-full ${card.warn ? "bg-warn" : "bg-intaglio"}`} style={{ width: `${Math.min(100, card.utilizationPct)}%` }} />
           <span className="absolute top-0 h-full w-px bg-ink-soft" style={{ left: `${card.thresholdPct}%` }} />
-        </div>
+        </span>
       )}
-      <p className={`text-secondary ${card.overdue ? "text-alert" : card.warn ? "text-warn" : "text-ink-soft"}`}>
+      <span className={`block text-secondary ${card.overdue ? "text-alert" : card.warn ? "text-warn" : "text-ink-soft"}`}>
         {[card.utilizationPct !== null ? `${card.utilizationPct}% of limit used` : null, card.statement].filter(Boolean).join(". ")}
         {card.warn ? ". Statement closes soon" : ""}
-      </p>
-    </div>
+      </span>
+    </span>
+  );
+}
+
+type Row = AccountsView["institutions"][number]["accounts"][number];
+
+/** One account row, as the button that opens its sheet. */
+function AccountRow({ account, card, details, hidden }: { account: Row; card: CardView | undefined; details: AccountDetails | undefined; hidden: boolean }) {
+  const content = (
+    <span className="flex items-baseline justify-between gap-4">
+      <span className="min-w-0">
+        <span className="text-condensed block truncate text-body">{account.label}</span>
+        {account.spendingCash && <span className="block text-secondary text-ink-soft">Counts toward safe to spend</span>}
+        {card && <CardState card={card} />}
+        {details?.holdings && details.holdings.count > 0 && (
+          <span className="block text-secondary text-ink-soft">
+            {details.holdings.count} holding{details.holdings.count === 1 ? "" : "s"}
+          </span>
+        )}
+      </span>
+      <span className="text-body">
+        {/* Cards show what's owed including pending charges, matching Home's "owed on cards". */}
+        <Amount cents={card ? -card.owedCents : account.balanceCents} />
+      </span>
+    </span>
+  );
+  if (!details) return <div className="py-3">{content}</div>;
+  return (
+    <AccountSheet accountId={account.id} label={account.label} mask={account.mask} spendingCash={account.spendingCash} hidden={hidden} details={details}>
+      {content}
+    </AccountSheet>
   );
 }
 
 export default async function AccountsPage() {
-  const { view, finance } = await loadView();
+  const { view, finance, details } = await loadView();
 
   return (
     <TabPage title="Accounts" intro={view.institutions.length === 0 ? "No banks linked yet." : undefined}>
@@ -84,25 +116,25 @@ export default async function AccountsPage() {
             <p className={`text-secondary ${inst.needsRepair ? "text-alert" : "text-ink-soft"}`}>{inst.syncState}</p>
           </div>
           <ul className="mt-3 flex flex-col">
-            {inst.accounts.map((account) => {
-              const card = finance?.cards.get(account.id);
-              return (
-                <li key={account.id} className="flex items-baseline justify-between gap-4 border-b border-rule-soft py-3 last:border-b-0">
-                  <div className="min-w-0">
-                    <p className="text-condensed truncate text-body">{account.label}</p>
-                    {account.spendingCash && <p className="text-secondary text-ink-soft">Counts toward safe to spend</p>}
-                    {card && <CardState card={card} />}
-                  </div>
-                  <p className="text-body">
-                    {/* Cards show what's owed including pending charges, matching Home's "owed on cards". */}
-                    <Amount cents={card ? -card.owedCents : account.balanceCents} />
-                  </p>
-                </li>
-              );
-            })}
+            {inst.accounts.map((account) => (
+              <li key={account.id} className="border-b border-rule-soft last:border-b-0">
+                <AccountRow account={account} card={finance?.cards.get(account.id)} details={details?.get(account.id)} hidden={false} />
+              </li>
+            ))}
             {inst.hiddenCount > 0 && (
-              <li className="py-3 text-secondary text-ink-soft">
-                {inst.hiddenCount} hidden account{inst.hiddenCount === 1 ? "" : "s"}
+              <li>
+                <details>
+                  <summary className="min-h-11 cursor-pointer py-3 text-secondary text-ink-soft">
+                    {inst.hiddenCount} hidden account{inst.hiddenCount === 1 ? "" : "s"}
+                  </summary>
+                  <ul>
+                    {inst.hidden.map((account) => (
+                      <li key={account.id} className="border-b border-rule-soft last:border-b-0">
+                        <AccountRow account={account} card={undefined} details={details?.get(account.id)} hidden />
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </li>
             )}
           </ul>

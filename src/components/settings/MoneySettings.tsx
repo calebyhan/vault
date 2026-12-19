@@ -108,7 +108,7 @@ export function SettingsForm({ values, timeZones }: { values: SettingsValues; ti
   );
 }
 
-function Switch({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+export function Switch({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 border-b border-rule-soft py-2 last:border-b-0">
       <span className="text-body">{label}</span>
