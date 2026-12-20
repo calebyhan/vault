@@ -1,11 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { findAlerts } from "@/lib/finance/alerts";
 import { consentAlerts } from "@/lib/finance/consent";
+import { snapshotMissedAlert } from "@/lib/finance/snapshots";
 import type { AlertType, VaultPush } from "@/lib/notifications/push";
 import { alertHref } from "@/lib/notifications/alert-links";
 import { isWithinQuietHours } from "@/lib/notifications/quiet-hours";
 import type { SendResult } from "@/lib/notifications/send";
 import { loadFinance } from "@/lib/queries/finance";
+import { addDateKeyDays, safeTimeZone, zonedDateKey } from "@/lib/time-zone";
 
 // The 15-minute `notifications` tick (plan: Push alerts). For each user with a live connection:
 //   1. record every alert lib/finance finds (the unique dedupe key makes each fire once);
@@ -42,7 +44,20 @@ export async function runNotifications({ db, now: clock, send, pushAlerts, pushR
   for (const userId of users) {
     const data = await loadFinance(db, userId, now);
 
-    const found = [...findAlerts(data, now), ...consentAlerts(data.items, now, data.settings.timeZone)];
+    // The newest snapshot dated yesterday or earlier: if it's older than yesterday, the job stopped.
+    const latestSnapshot = must(
+      "loading the latest snapshot",
+      await db
+        .from("balance_snapshots")
+        .select("snapshot_date")
+        .eq("user_id", userId)
+        .lte("snapshot_date", addDateKeyDays(zonedDateKey(now, safeTimeZone(data.settings.timeZone, "America/New_York")), -1))
+        .order("snapshot_date", { ascending: false })
+        .limit(1)
+    ) as { snapshot_date: string }[];
+    const missed = snapshotMissedAlert(latestSnapshot[0]?.snapshot_date ?? null, now, data.settings.timeZone);
+
+    const found = [...findAlerts(data, now), ...consentAlerts(data.items, now, data.settings.timeZone), ...(missed ? [missed] : [])];
     if (found.length > 0) {
       // One batch; the unique (user_id, type, dedupe_key) skips alerts that already exist.
       const inserted = must(

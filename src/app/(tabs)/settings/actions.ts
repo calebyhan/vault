@@ -86,6 +86,7 @@ const SWITCHABLE = [
   "possible_duplicate",
   "connection_broken",
   "consent_expiring",
+  "snapshot_missed",
   "weekly_recap",
 ] as const;
 

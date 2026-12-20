@@ -11,6 +11,7 @@ function prefs(overrides: Partial<NotificationPreferences> = {}): NotificationPr
     possible_duplicate_enabled: true,
     connection_broken_enabled: true,
     consent_expiring_enabled: true,
+    snapshot_missed_enabled: true,
     weekly_recap_enabled: true,
     ...overrides,
   };

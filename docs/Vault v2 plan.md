@@ -1192,6 +1192,13 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - **Small fixes:** remember the recap's Hide state; Activity loads more on scroll as specced (the button stays as the fallback); the M1-era comment on the Accounts page; Settings' Gate B wording now that alert pushes are on.
 - **Not UX:**
   - **Missed jobs alert.** Snapshot, recap and categorization failures only reach the Vercel function log. The daily snapshot is the only source of balance history, so a missed day is gone for good. A missed snapshot (no row for yesterday) becomes a Needs attention row.
+
+    *Built (Dec 19, 2026):*
+    - **The check:** each 15-minute notifications tick reads the newest `balance_snapshots` date on or before yesterday. If that's older than yesterday, the job stopped, and a `snapshot_missed` alert is recorded. It shows in Needs attention, links to Accounts and pushes, with its own switch (migration `006_snapshot_missed.sql`, **needs `supabase db push` before deploy**).
+    - **One alert per outage,** keyed by the first missed day. The first morning it reads “Last night's balance snapshot didn't run”; a longer outage doesn't repeat it, and the inbox row stays until dismissed. The body says where to look (cron-job.org and the Vercel function log). Nothing in the app can fill a missed day in.
+    - **From 01:00 local:** the job runs at 23:30, so an hour's grace keeps a late run from alerting.
+    - **No alert if no snapshot was ever written:** nothing has stopped, as with a new setup or a seed without snapshots.
+    - The rule is a pure `snapshotMissedAlert` in `lib/finance/snapshots.ts`, with the tick tested against local Postgres both ways. Recap and categorization failures still only reach the log. The recap already retries every tick and says on Home when it's incomplete; categorization only delays a better category.
   - **Backups.** Check what the Supabase free plan actually keeps. If it isn't enough, schedule the existing JSON export to storage I own.
   - **Decide the Preview question** below (keep Preview locked, as recommended).
 - **Use it for a week alongside M5.** The first pushed recap is Monday Dec 21. Note what feels wrong on real data and add it here before choosing what follows.

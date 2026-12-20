@@ -43,7 +43,31 @@ afterAll(async () => {
   if (userId) await deleteTestUser(db, userId);
 });
 
+async function snapshotOn(date: string) {
+  const { data: account, error } = await db.from("accounts").select("id").eq("user_id", userId).limit(1).single();
+  if (error) throw error;
+  const write = await db.from("balance_snapshots").insert({ user_id: userId, account_id: account.id, snapshot_date: date, current_balance: 100 });
+  if (write.error) throw write.error;
+}
+
 describe("runNotifications", () => {
+  // NOON_NY is Dec 18: last night's snapshot is dated Dec 17.
+  it("records a missed snapshot once when the newest row is older than yesterday (M5)", async () => {
+    const { send } = fakeSend();
+    await snapshotOn("2026-12-16");
+    await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: false, pushRecaps: false });
+    await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: false, pushRecaps: false });
+    expect((await alerts()).filter((a) => a.type === "snapshot_missed")).toEqual([expect.objectContaining({ dedupe_key: "2026-12-17" })]);
+  });
+
+  it("records nothing when last night's snapshot is there", async () => {
+    const { send } = fakeSend();
+    await snapshotOn("2026-12-16");
+    await snapshotOn("2026-12-17");
+    await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: false, pushRecaps: false });
+    expect((await alerts()).map((a) => a.type)).not.toContain("snapshot_missed");
+  });
+
   it("records each alert once, and pushes nothing while alert pushes are off (before Gate B)", async () => {
     const { send } = fakeSend();
     await runNotifications({ db, now: () => NOON_NY, send, pushAlerts: false, pushRecaps: false });
