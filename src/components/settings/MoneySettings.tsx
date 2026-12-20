@@ -160,6 +160,7 @@ const ALERT_LABELS: [string, string][] = [
   ["possible_duplicate", "Possible duplicate charge"],
   ["connection_broken", "A bank needs reconnecting"],
   ["consent_expiring", "A bank’s access ends in a week"],
+  ["snapshot_missed", "The daily balance snapshot missed a day"],
   ["weekly_recap", "Weekly recap on Monday"],
 ];
 

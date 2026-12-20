@@ -37,6 +37,7 @@ export function alertHref(type: string, payload: Record<string, unknown>): strin
     }
     case "connection_broken":
     case "consent_expiring":
+    case "snapshot_missed":
       return "/accounts";
     case "weekly_recap":
       return "/home#recap";
