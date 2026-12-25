@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { categoryLabel, PFC_PRIMARIES } from "@/lib/activity/categories";
+import { categoryLabel, FILTER_CATEGORIES } from "@/lib/activity/categories";
 import { filterHref, isFiltered, type ActivityFilter, type Range } from "@/lib/activity/params";
 
 const control = "inline-flex min-h-11 items-center rounded-[10px] border border-button-edge bg-raised px-3 text-secondary font-medium text-ink";
@@ -105,7 +105,7 @@ export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; 
         <MultiSelect
           label="Categories"
           summary={categorySummary}
-          options={PFC_PRIMARIES.map((c) => ({ value: c, label: categoryLabel(c) }))}
+          options={FILTER_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c) }))}
           selected={filter.categories}
           onChange={(values) => go({ categories: values })}
         />

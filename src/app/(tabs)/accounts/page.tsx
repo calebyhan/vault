@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LinkInstitution, ReconnectButton, SyncNowButton } from "@/components/accounts/AccountActions";
 import { AccountRowButton, AccountSheet, OpenSheetOnArrival } from "@/components/accounts/AccountSheet";
+import { LineChart } from "@/components/charts/LineChart";
 import { TabPage } from "@/components/layout/TabPage";
 import { Amount } from "@/components/money/Amount";
+import { SETTINGS_TAB } from "@/components/nav/tabs";
 import { getAccountDetails, getAccountsFinance, getAccountsView, type AccountDetails, type AccountsView } from "@/lib/queries/accounts";
 import type { CardView } from "@/lib/views/accounts-finance";
 import { getSession } from "@/lib/supabase/server";
@@ -68,6 +71,15 @@ function AccountRow({ account, card, details }: { account: Row; card: CardView |
   return <AccountRowButton accountId={account.id}>{content}</AccountRowButton>;
 }
 
+/** The phone's way to Settings, which has no place in its tab bar. */
+function SettingsLink() {
+  return (
+    <Link href={SETTINGS_TAB.href} aria-label={SETTINGS_TAB.label} className="app-phone-only -mr-2.5 size-11 shrink-0 items-center justify-center text-ink-soft">
+      {SETTINGS_TAB.icon}
+    </Link>
+  );
+}
+
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function AccountsPage({ searchParams }: { searchParams: SearchParams }) {
@@ -77,7 +89,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Sea
   const arriveAt = asked && details?.has(asked) ? asked : null;
 
   return (
-    <TabPage title="Accounts" intro={view.institutions.length === 0 ? "No banks linked yet." : undefined}>
+    <TabPage title="Accounts" action={<SettingsLink />} intro={view.institutions.length === 0 ? "No banks linked yet." : undefined}>
       {finance && view.institutions.length > 0 && (
         <section aria-labelledby="net-worth-title" className="mt-6">
           <h2 id="net-worth-title" className="text-secondary text-ink-soft">
@@ -93,6 +105,11 @@ export default async function AccountsPage({ searchParams }: { searchParams: Sea
               </li>
             ))}
           </ul>
+          {finance.history && (
+            <div className="mt-6">
+              <LineChart label="Net worth over time" valueName="Net worth" data={finance.history} />
+            </div>
+          )}
         </section>
       )}
       {view.banners.length > 0 && (

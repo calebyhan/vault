@@ -2,6 +2,7 @@ import { alertHref } from "@/lib/notifications/alert-links";
 import type { AlertType } from "@/lib/notifications/push";
 import { addDateKeyDays, dateKeyDayDiff, safeTimeZone, zonedDateKey } from "@/lib/time-zone";
 import { makeClassifier } from "./classify";
+import { spentOn } from "./day";
 import { cardStatus } from "./net-worth";
 import { formatCents } from "./money";
 import { priceIncrease, streamCharges, streamLabel } from "./radar";
@@ -153,13 +154,14 @@ export function findAlerts(input: AlertInput, now: Date): AlertCandidate[] {
       const [a, b] = [sorted[i], sorted[j]];
       if (dateKeyDayDiff(a.date, b.date) > DUPLICATE_WITHIN_DAYS) break;
       if (!a.merchantKey || a.merchantKey !== b.merchantKey || a.amountCents !== b.amountCents || !isRecent(b)) continue;
+      const days = [spentOn(a), spentOn(b)].sort();
       alerts.push({
         type: "possible_duplicate",
         dedupeKey: `${rootId(a)}:${rootId(b)}`,
         title: `${merchantOf(b)} charged ${money(b.amountCents)} twice`,
         body: `${dayPhrase(a.date, today)} and ${dayPhrase(b.date, today)} on ${accountLabel(accountById.get(b.accountId))}. Worth a look if you only bought once.`,
-        // The merchant and both dates let the alert open Activity with the two charges side by side.
-        payload: { transactionIds: [rootId(a), rootId(b)], amountCents: b.amountCents, merchantKey: a.merchantKey, from: a.date, to: b.date },
+        // The merchant and both days, as Activity dates them, open it with the two charges side by side.
+        payload: { transactionIds: [rootId(a), rootId(b)], amountCents: b.amountCents, merchantKey: a.merchantKey, from: days[0], to: days[1] },
       });
     }
   }

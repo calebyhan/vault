@@ -119,6 +119,9 @@ export default async function HomePage() {
                 <div className="h-full rounded-full bg-intaglio" style={{ width: `${Math.min(1, view.pace.ratio) * 100}%` }} />
               </div>
             )}
+            <Link href="/spending" className="mt-2 inline-flex min-h-11 items-center text-body font-medium text-intaglio underline decoration-1 underline-offset-4">
+              See this month
+            </Link>
           </section>
         </>
       )}

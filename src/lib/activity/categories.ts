@@ -23,9 +23,24 @@ const LABELS: Record<string, string> = {
 export const PFC_PRIMARIES = Object.keys(LABELS);
 export const TRANSFER_CATEGORIES = new Set(["TRANSFER_IN", "TRANSFER_OUT", "LOAN_PAYMENTS"]);
 
+/**
+ * v_transactions.spending_group: the PFC primaries with food split in two, plus one for no category.
+ * Spending totals by these and Activity can filter by them; edits and rules still pick a primary.
+ */
+const FOOD_GROUPS: Record<string, string> = { GROCERIES: "Groceries", RESTAURANTS: "Restaurants and other food" };
+
+/** What Activity's category filter offers: every primary, food's two groups under it, and none. */
+export const FILTER_CATEGORIES = [...PFC_PRIMARIES.flatMap((c) => (c === "FOOD_AND_DRINK" ? [c, ...Object.keys(FOOD_GROUPS)] : [c])), "UNCATEGORIZED"];
+
+/** The spending groups a category filter covers. */
+export function spendingGroupsOf(categories: string[]): string[] {
+  return [...new Set(categories.flatMap((c) => (c === "FOOD_AND_DRINK" ? Object.keys(FOOD_GROUPS) : [c])))];
+}
+
 export function categoryLabel(code: string | null): string {
   if (!code) return "Uncategorized";
-  if (LABELS[code]) return LABELS[code];
+  const known = LABELS[code] ?? FOOD_GROUPS[code];
+  if (known) return known;
   const words = code.toLowerCase().replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

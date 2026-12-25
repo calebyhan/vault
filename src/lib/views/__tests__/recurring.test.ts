@@ -59,6 +59,12 @@ describe("Recurring: income", () => {
     expect(zelle.deposits).toEqual([{ id: "zelle-dec", date: "2026-12-01", amountCents: 30_000, counted: false }]);
   });
 
+  it("counts a deposit in the month it was made, as spending is", () => {
+    const pay = makeTx({ id: "late-pay", accountId: IDS.checking, date: "2026-12-01", authorizedDate: "2026-11-30", amountCents: -5_000, name: "LATE PAYROLL", merchantName: null, merchantKey: "late payroll", category: "INCOME" });
+    const [december, november] = buildRecurring(data({ txs: [...s.txs, pay] }), [], s.now).income;
+    expect([december.incomeCents, november.incomeCents]).toEqual([68_800, 76_250]);
+  });
+
   it("never lists moves between my own accounts or card payments as deposits", () => {
     const ids = buildRecurring(data(), [], s.now).income.flatMap((m) => m.sources.flatMap((src) => src.deposits.map((d) => d.id)));
     expect(ids).not.toContain("savings-in");

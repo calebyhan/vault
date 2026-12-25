@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dateBounds, isFiltered, searchClause, type ActivityFilter } from "@/lib/activity/params";
-import { TRANSFER_CATEGORIES } from "@/lib/activity/categories";
+import { spendingGroupsOf, TRANSFER_CATEGORIES } from "@/lib/activity/categories";
 import { groupDays, type ActivityDay } from "@/lib/activity/view";
 import { makeClassifier, type TxKind } from "@/lib/finance/classify";
 import { formatCents } from "@/lib/finance/money";
@@ -11,6 +11,7 @@ import { fetchAll, toTx, TX_COLUMNS, type Row } from "./finance";
 
 // Activity (plan: Activity): every transaction, filtered by the URL, 50 rows a page. A page always
 // holds whole days, so each day's spending total is complete; the cursor is the last day shown.
+// A day is the day a charge was made (v_transactions.spent_on), as everywhere spending is totaled.
 
 const PAGE_ROWS = 50;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -28,7 +29,8 @@ function must<T>(what: string, result: { data: T | null; error: { message: strin
   return result.data as T;
 }
 
-async function loadAccounts(db: SupabaseClient, userId: string): Promise<FinAccount[]> {
+/** Every account of a live connection, hidden ones included: hiding is about lists, not spending. */
+export async function loadAccounts(db: SupabaseClient, userId: string): Promise<FinAccount[]> {
   const rows = must(
     "accounts",
     await db
@@ -95,9 +97,9 @@ export async function getActivityPage(
   const search = searchClause(filter.q);
   const filtered = (columns: string) => {
     let q = db.from("v_transactions").select(columns).eq("user_id", userId).in("account_id", accountIds);
-    if (filter.categories.length) q = q.in("effective_category", filter.categories);
-    if (bounds?.from) q = q.gte("date", bounds.from);
-    if (bounds?.to) q = q.lte("date", bounds.to);
+    if (filter.categories.length) q = q.in("spending_group", spendingGroupsOf(filter.categories));
+    if (bounds?.from) q = q.gte("spent_on", bounds.from);
+    if (bounds?.to) q = q.lte("spent_on", bounds.to);
     if (filter.pending) q = q.eq("pending", true);
     if (filter.note) q = q.not("note", "is", null);
     if (filter.ai) q = q.eq("category_source", "ai");
@@ -108,14 +110,14 @@ export async function getActivityPage(
 
   let rows = must(
     "page",
-    await (cursor ? filtered(TX_COLUMNS).lt("date", cursor) : filtered(TX_COLUMNS)).order("date", { ascending: false }).order("id", { ascending: false }).limit(PAGE_ROWS)
+    await (cursor ? filtered(TX_COLUMNS).lt("spent_on", cursor) : filtered(TX_COLUMNS)).order("spent_on", { ascending: false }).order("id", { ascending: false }).limit(PAGE_ROWS)
   ) as unknown as Row[];
   let nextCursor: string | null = null;
   if (rows.length === PAGE_ROWS) {
     // Finish the last day so its total is whole; the next page starts the day before.
-    const lastDay = String(rows[rows.length - 1].date);
-    const wholeDay = must("last day", await filtered(TX_COLUMNS).eq("date", lastDay)) as unknown as Row[];
-    rows = [...rows.filter((r) => r.date !== lastDay), ...wholeDay];
+    const lastDay = String(rows[rows.length - 1].spent_on);
+    const wholeDay = must("last day", await filtered(TX_COLUMNS).eq("spent_on", lastDay)) as unknown as Row[];
+    rows = [...rows.filter((r) => r.spent_on !== lastDay), ...wholeDay];
     nextCursor = lastDay;
   }
 
@@ -135,7 +137,7 @@ export async function getActivityPage(
 
   let summary: ActivityPage["summary"] = null;
   if (cursor === null) {
-    const summaryFilter = isFiltered(filter) ? filtered : (columns: string) => filtered(columns).gte("date", monthStartDateKey(today)).lte("date", today);
+    const summaryFilter = isFiltered(filter) ? filtered : (columns: string) => filtered(columns).gte("spent_on", monthStartDateKey(today)).lte("spent_on", today);
     // A runtime column list leaves the builder untyped; the rows are TX_COLUMNS, as everywhere here.
     type RowsQuery = PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
     const all = (await fetchAll("summary", (a, b) => summaryFilter(TX_COLUMNS).order("date").order("id").range(a, b) as unknown as RowsQuery)).map((r) =>

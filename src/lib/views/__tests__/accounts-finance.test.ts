@@ -33,6 +33,20 @@ describe("Accounts: net worth", () => {
     expect(buildAccountsFinance(data(), snap("2026-12-01", 1), s.now).netWorth.change).toBe("History starts Dec 1");
   });
 
+  it("draws net worth over time once there's a month of it, ending at the number above it", () => {
+    const daily = (count: number) =>
+      Array.from({ length: count }, (_, i) => {
+        const date = new Date(Date.UTC(2026, 11, 17 - i)).toISOString().slice(0, 10);
+        return { accountId: IDS.checking, date, currentCents: 600_000, availableCents: 600_000 };
+      });
+    expect(buildAccountsFinance(data(), daily(29), s.now).history).toBeNull();
+    const history = buildAccountsFinance(data(), daily(30), s.now).history!;
+    expect(history.points).toHaveLength(31);
+    expect(history.points[0]).toMatchObject({ x: 0, label: "Nov 18", cents: 600_000, readout: "Nov 18: $6,000" });
+    expect(history.points.at(-1)).toMatchObject({ x: 1, label: "Dec 18", cents: 677_600, readout: "Dec 18: $6,776" });
+    expect(history.restIndex).toBe(30);
+  });
+
   it("shows loans only when there are any", () => {
     const accounts = [...s.accounts, { ...s.accounts[0], id: "loan", type: "loan" as const, currentCents: 100_000, isSpendingCash: false }];
     expect(buildAccountsFinance(data({ accounts }), [], s.now).netWorth.rows.at(-1)).toEqual({ label: "Loans", cents: -100_000 });

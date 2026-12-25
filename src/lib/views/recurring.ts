@@ -1,4 +1,5 @@
 import { makeClassifier } from "@/lib/finance/classify";
+import { spentOn } from "@/lib/finance/day";
 import { formatCents } from "@/lib/finance/money";
 import { radar } from "@/lib/finance/radar";
 import type { FinTx, Frequency } from "@/lib/finance/types";
@@ -98,11 +99,11 @@ export function buildRecurring(data: FinanceData, aliases: Alias[], now: Date): 
   const income: IncomeMonth[] = monthsBack(today, MONTHS_SHOWN).map((month) => {
     const inMonth = (day: string) => day.startsWith(month);
     const spendingCents = data.txs
-      .filter((t) => inMonth(t.authorizedDate ?? t.date) && classifier.isSpending(t))
+      .filter((t) => inMonth(spentOn(t)) && classifier.isSpending(t))
       .reduce((sum, t) => sum + t.amountCents, 0);
 
     const bySource = new Map<string, IncomeSource>();
-    for (const t of data.txs.filter((t) => inMonth(t.date) && isDeposit(t)).sort((a, b) => a.date.localeCompare(b.date))) {
+    for (const t of data.txs.filter((t) => inMonth(spentOn(t)) && isDeposit(t)).sort((a, b) => spentOn(a).localeCompare(spentOn(b)))) {
       const key = t.merchantKey ?? t.name ?? t.id;
       const alias = t.merchantKey ? aliasOf.get(t.merchantKey) ?? null : null;
       const source = bySource.get(key) ?? {
@@ -114,7 +115,7 @@ export function buildRecurring(data: FinanceData, aliases: Alias[], now: Date): 
         deposits: [],
       };
       const counted = classifier.isIncome(t);
-      source.deposits.push({ id: t.id, date: t.date, amountCents: -t.amountCents, counted });
+      source.deposits.push({ id: t.id, date: spentOn(t), amountCents: -t.amountCents, counted });
       if (counted) source.totalCents += -t.amountCents;
       bySource.set(key, source);
     }

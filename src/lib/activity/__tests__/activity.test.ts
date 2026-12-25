@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeClassifier } from "@/lib/finance/classify";
 import { collegeStudent, IDS } from "@/test/scenario";
-import { categoryLabel, PFC_PRIMARIES, sourceLabel } from "../categories";
+import { categoryLabel, FILTER_CATEGORIES, PFC_PRIMARIES, sourceLabel, spendingGroupsOf } from "../categories";
 import { dateBounds, filterHref, isFiltered, parseActivityParams, parseFocusParam, searchClause } from "../params";
 import { groupDays } from "../view";
 
@@ -74,6 +74,20 @@ describe("the transaction an alert points at (?tx=)", () => {
   });
 });
 
+describe("spending groups as filters", () => {
+  it("accepts the groups Spending links to, beside the PFC primaries", () => {
+    expect(parseActivityParams({ cat: "GROCERIES,RESTAURANTS,UNCATEGORIZED,TRAVEL" }).categories).toEqual(["GROCERIES", "RESTAURANTS", "UNCATEGORIZED", "TRAVEL"]);
+    expect(FILTER_CATEGORIES.map(categoryLabel)).toEqual(expect.arrayContaining(["Food and drink", "Groceries", "Restaurants and other food", "Uncategorized"]));
+    // An edit still picks from the bank's own list.
+    expect(PFC_PRIMARIES).not.toContain("GROCERIES");
+  });
+
+  it("turns Food and drink into both of its groups", () => {
+    expect(spendingGroupsOf(["FOOD_AND_DRINK", "TRAVEL"])).toEqual(["GROCERIES", "RESTAURANTS", "TRAVEL"]);
+    expect(spendingGroupsOf(["FOOD_AND_DRINK", "GROCERIES"])).toEqual(["GROCERIES", "RESTAURANTS"]);
+  });
+});
+
 describe("search", () => {
   it("matches merchant, bank description and note, and amounts when it looks like one", () => {
     expect(searchClause("door")).toBe("merchant_name.ilike.*door*,name.ilike.*door*,note.ilike.*door*");
@@ -123,6 +137,11 @@ describe("grouping into days", () => {
     const all = groupDays(s.txs.filter((t) => t.date === "2026-12-03"), makeClassifier(s.txs, s.accounts), labels)[0].rows;
     expect(all.every((r) => r.muted)).toBe(true);
     expect(all.map((r) => r.detail)).toEqual(["Loan and card payments, Chase Checking 2210", "Transfer in, Chase Freedom 7761"]);
+  });
+
+  it("puts a charge under the day it was made, not the day it posted", () => {
+    const tx = { ...s.txs.find((t) => t.id === "chipotle-now")!, date: "2026-12-17", authorizedDate: "2026-12-15" };
+    expect(groupDays([tx], makeClassifier([tx], s.accounts), labels).map((d) => d.date)).toEqual(["2026-12-15"]);
   });
 
   it("keeps the order within a day stable: larger amounts first", () => {

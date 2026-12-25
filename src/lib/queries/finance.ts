@@ -39,7 +39,7 @@ export type FinanceData = {
 const ACCOUNT_TYPES = new Set<AccountType>(["depository", "credit", "loan", "investment"]);
 const FREQUENCIES = new Set<Frequency>(["WEEKLY", "BIWEEKLY", "SEMI_MONTHLY", "MONTHLY", "ANNUALLY"]);
 export const TX_COLUMNS =
-  "id, plaid_transaction_id, pending_transaction_id, account_id, date, authorized_date, amount, pending, name, merchant_name, merchant_key, effective_category, income_override, spending_override, created_at";
+  "id, plaid_transaction_id, pending_transaction_id, account_id, date, authorized_date, amount, pending, name, merchant_name, merchant_key, effective_category, spending_group, spent_on, income_override, spending_override, created_at";
 
 export type Row = Record<string, unknown>;
 type Query = PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
@@ -76,6 +76,7 @@ export function toTx(r: Row, idFrom: "plaid" | "db" = "plaid"): FinTx {
     merchantName: str(r.merchant_name),
     merchantKey: str(r.merchant_key),
     category: str(r.effective_category),
+    spendingGroup: str(r.spending_group) ?? "UNCATEGORIZED",
     incomeOverride: (r.income_override as boolean | null) ?? null,
     spendingOverride: (r.spending_override as boolean | null) ?? null,
     createdAt: String(r.created_at),

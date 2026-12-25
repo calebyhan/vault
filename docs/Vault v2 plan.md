@@ -30,7 +30,7 @@ The MVP has five features, all built on one reliable sync pipeline. Everything e
 | Push alerts | Statement due soon, high utilization before statement close, subscription price increases, large or duplicate charges | Liabilities, Transactions |
 | Weekly recap | An AI summary card every Monday, like axis’s WeeklyAiSummaryCard | Transactions |
 
-**Deferred to v2.1 and later:** Ask Vault chat, merchant pages, spending map, Fidelity deep dive, no-spend streak calendar, splits/IOUs, card optimizer, Vault Wrapped, axis crossover, v1 history import. See Open questions and later ideas.
+**Deferred to v2.1 and later:** Ask Vault chat, merchant pages (built in M6), spending map, Fidelity deep dive, no-spend streak calendar, splits/IOUs, card optimizer, Vault Wrapped, axis crossover, v1 history import. See Open questions and later ideas.
 
 ## Institutions and slot plan
 
@@ -83,7 +83,7 @@ Plaid Link runs inside the PWA but hands its `public_token` to the Plaid routes,
 | Scheduled jobs | `/api/cron/*` routes called by cron-job.org with `CRON_SECRET` | `/api/notifications/cron` |
 | Notifications | Web Push (VAPID), `push_subscriptions` | Same |
 | AI | Groq free tier through a provider-agnostic `lib/ai/llm.ts` (OpenAI-compatible `fetch`, no SDK) + usage tracking | `src/lib/gemini` (Gemini free tier, key in `profiles`) |
-| Charts | Recharts | Same |
+| Charts | Hand-drawn SVG and HTML (`components/charts`) | Axis uses Recharts; see Spending |
 | Validation | Zod on every API payload and webhook body | Same |
 | Offline | Service worker caches the last dashboard snapshot | Custom SW page cache; Home stamps its render time (IndexedDB dropped in M4, see M4 decisions) |
 
@@ -364,6 +364,7 @@ create table settings (
 - `transactions.merchant_key`, normalized in TypeScript at sync time (`lib/finance/merchant-key.ts`) and indexed, so rules, AI guesses and aliases join on it.
 - `recurring_streams.pfc_primary`, so safe to spend can leave out `TRANSFER_*` and `LOAN_PAYMENTS` streams.
 - `v_transactions` also returns `category_source` (`override`, `rule`, `ai`, `bank`) for the “From bank data / Your rule / …” label, and is `security_invoker` so RLS applies.
+- `v_transactions` also returns `spent_on` (the authorized date, else the posted date) and `spending_group` (the effective category, with groceries apart from other food, and `UNCATEGORIZED` for none). Added in migration 007; see Spending.
 - Grants are per column where the user edits: `plaid_items` exposes only non-secret columns to `authenticated` (never `access_token_enc`, the cursor or the lease); accounts allow updating only `display_name`, `hidden` and `is_spending_cash`; transactions only `category_override`, `note`, `income_override` and `spending_override`. `merchant_rules`, `counterparty_aliases` and `settings` are writable by their owner; everything else is read-only to the user.
 - The access token is encrypted with AES-256-GCM using the Plaid `item_id` as authenticated data, so a ciphertext only decrypts on the row it was made for.
 
@@ -519,12 +520,13 @@ Balances, net worth and connection health. Full spec under UI and navigation →
 
 ## UI and navigation
 
-Same shell as axis: a bottom tab bar on mobile, a sidebar on desktop. Pages are server components that read from `lib/queries`. The look is vault’s own (see Visual design): sections sit on the page with space between them, not inside a card each.
+Same shell as axis: a bottom tab bar on mobile, a sidebar on desktop. The tab bar holds five; on a phone, Settings is the gear on Accounts. Pages are server components that read from `lib/queries`. The look is vault’s own (see Visual design): sections sit on the page with space between them, not inside a card each.
 
 | Tab | Purpose |
 | --- | --- |
 | Home | “Am I OK?”: status, safe to spend, what’s coming, what needs attention |
 | Activity | Every transaction; where categories and notes get edited |
+| Spending | Where the money goes: a month by category and merchant, against usual, and month by month |
 | Recurring | The subscription radar, plus an income summary |
 | Accounts | Net worth, balances, card utilization, connection health |
 | Settings | Thresholds, spending-cash accounts, notifications, linking, export |
@@ -535,7 +537,7 @@ Same shell as axis: a bottom tab bar on mobile, a sidebar on desktop. Pages are 
 2. **Safe to spend (hero).** One large number with “lasts ~18 days at your usual pace” beneath it, or “$X/day until Jan 2” if a next income date is set. Tapping it opens a breakdown sheet: cash by account, each committed bill with its date, then the buffer. If the number is negative it reads “Short by $X” and names the first bill that causes it.
 3. **Needs attention.** Open rows from `alerts`, newest first, each dismissable. Pushes deep-link here. Without an inbox, an alert would exist only as a notification that’s easy to swipe away. Hidden when empty.
 4. **Coming up.** A list or timeline of everything due in the next 30 days: card due dates, predicted subscription charges and other bills, with amounts. It’s the same rows as the breakdown sheet, ordered by date.
-5. **This week’s pace.** “$312 spent so far, usually $280 by Wednesday,” where typical is the 8-week average for the same days of the week. One number and a thin bar, no chart.
+5. **This week’s pace.** “$312 spent so far, usually $280 by Wednesday,” where typical is the 8-week average for the same days of the week. One number and a thin bar, no chart. “See this month” opens Spending.
 6. **Weekly recap.** Axis’s `WeeklyAiSummaryCard` pattern: pinned from Monday, collapsible, replaced the next week.
 
 ### Activity
@@ -564,7 +566,7 @@ Wed, Dec 16                              $61.15
 ```
 
 **The list**
-- Grouped by day, newest first. Each day header shows that day’s `isSpending` total.
+- Grouped by day, newest first. A charge’s day is when I made it (`spent_on`), not when it posted; the sheet shows both. Each day header shows that day’s `isSpending` total.
 - **Row:** merchant name (condensed width, so long names fit), with category and account underneath. The amount is right-aligned on the decimal, cents in `ink-soft`.
 - **Sign:** outflows are plain, while inflows and refunds carry a `+`. Color never means in or out (Visual design).
 - **Pending** rows are in `ink-soft` and say “Pending.”
@@ -613,6 +615,23 @@ Bank description   DOORDASH*CHIPOTLE SAN FRAN
 - No matches: “No transactions match these filters” with a **Clear filters** button.
 - Nothing synced yet: points to Accounts, “Link a bank to see transactions.”
 
+### Spending
+
+One month at a time (`?month=2026-12`), back to the first transaction. Top to bottom:
+
+1. **The month’s total**, against usual: “$140 more than usual by Dec 18.”
+2. **Day by day.** The running total as a line, with usual dashed behind it.
+3. **Categories.** Ranked bars in the one accent, never a multicolor pie. Each row opens Activity on exactly the charges it adds up.
+4. **Top merchants.** The ten largest. Each opens its own page: total since the first charge, number of charges, average, and 12 months of bars. The transaction sheet links there too.
+5. **Month by month.** Twelve months of spending as bars with income as a line across each, filterable by category.
+
+**Rules**
+- **Usual** is the average of up to 6 earlier whole months. A month still going is compared through the same day of those months. It takes at least 2 whole months, and a month the bank history starts partway through isn’t averaged. The v1 import isn’t either: it’s one card.
+- **One day rule for every tab.** Recurring used to put a charge in the month it was authorized while Activity filtered by the day it posted, so a total could differ from the list it linked to. Both now use `spent_on`. An integration test checks every category total against its Activity list.
+- **Groceries are apart from other food.** Plaid’s primary puts them together. Only totals and Activity’s filter use the split; edits and rules still pick a primary, so a charge moved into Food and drink by hand counts as “Restaurants and other food” unless Plaid’s own detail says groceries.
+- **Totals are summed in TypeScript, not SQL**, through the shared `isSpending`. A second copy of the rules in SQL could disagree with it.
+- **Charts** read out the picked point in words above the plot (hover, drag, tap or arrow keys), and each has a table.
+
 ### Recurring
 
 The subscription radar. The header shows the total per month and per year. Below it is the list sorted by yearly cost, with price up / new / quiet flags and a keep/review toggle. An **Income** section at the bottom shows the last 3 months of `isIncome` deposits grouped by source (parents, direct deposits, other), with each month’s income set against its spending. Tapping a deposit can mark it “not income” (a refund, or a move between my own accounts the 3-day rule missed). That mark is saved as an override. Person-to-person sources can be given an alias (“Parents”), saved in `counterparty_aliases`. The recap uses the alias instead of the name on the transfer.
@@ -657,6 +676,7 @@ Fidelity                    Prices as of Dec 16 close
 - **Net worth** = cash (all depository accounts, not only spending cash) + investments − card balances − loans. Hidden accounts are left out.
 - It’s set in the wide width at 40 px, deliberately smaller than Home’s hero. Safe to spend stays the main number in the app.
 - **Change line:** “Up $240 since Nov 17”, from `balance_snapshots` 30 days back. Until 30 days of snapshots exist: “History starts Dec 20” (the day M2’s snapshot cron job began).
+- **Net worth over time:** a line of up to a year of daily snapshots, once 30 days exist (around Jan 17, 2027), ending at today’s live number.
 - **Breakdown:** a three-row table (cash, investments, owed on cards) instead of a meta line.
 
 **Connection health**
@@ -1202,7 +1222,12 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
   - **Backups.** Check what the Supabase free plan actually keeps. If it isn't enough, schedule the existing JSON export to storage I own.
   - **Decide the Preview question** below (keep Preview locked, as recommended).
 - **Use it for a week alongside M5.** The first pushed recap is Monday Dec 21. Note what feels wrong on real data and add it here before choosing what follows.
-- **After M5:** dark mode (from the steel palette, Visual design), then the net worth timeline once 30 days of snapshots exist (around Jan 17, 2027).
+- **After M5:** ~~dark mode, then the net worth timeline~~ Spending came first (below), then dark mode (from the steel palette, Visual design).
+
+**M6: Spending (built Dec 25, 2026).** Vault computed category totals for the recap but nothing let me browse them. The spec is under UI and navigation → Spending.
+- **Migration `007_spending.sql` needs `supabase db push` before deploy:** every tab’s query reads the view’s two new columns.
+- **Found on the way:** the net worth change counted one account twice when the snapshot 30 days back was also the first one ever, which would have shown for a day around Jan 17. Fixed, with a regression test.
+- **An old duplicate alert** recorded before this links by posted dates, so it can miss a charge that posted later than it was made. New ones use `spent_on`.
 
 ## Open questions and later ideas
 
@@ -1236,9 +1261,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 | Idea | Notes |
 | --- | --- |
 | Ask Vault | Chat where the model answers through read-only SQL tools over `v_transactions`; axis’s Coach is the template |
-| Merchant pages | Lifetime spend, visit frequency, average ticket, chart over time |
 | Spending map | Leaflet map from `transactions.location`; reuse axis’s `LeafletMap` |
-| Net worth timeline | Line chart from `balance_snapshots` + holdings, once a few months of snapshots exist |
 | Fidelity view | Allocation, contributions vs growth, dividend calendar |
 | No-spend streaks | Calendar heatmap; reuse axis’s `CalendarStreak` |
 | Refund tracker | Mark a charge as “refund expected” and get a nudge if nothing arrives in N days |

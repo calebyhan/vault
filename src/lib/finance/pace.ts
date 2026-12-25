@@ -1,5 +1,6 @@
 import { addDateKeyDays, isoDayFromDateKey } from "@/lib/time-zone";
 import { makeClassifier } from "./classify";
+import { spentOn as dayOf } from "./day";
 import type { FinAccount, FinTx } from "./types";
 
 // "This week's pace" on Home: spending from Monday through today, against the 8-week average
@@ -22,7 +23,6 @@ export function weekPace(txs: FinTx[], accounts: FinAccount[], today: string): W
   const dayIndex = isoDayFromDateKey(today);
   const weekStart = addDateKeyDays(today, -dayIndex);
   const spending = txs.filter((t) => classifier.isSpending(t));
-  const dayOf = (t: FinTx) => t.authorizedDate ?? t.date;
   const sumBetween = (from: string, to: string) =>
     spending.filter((t) => dayOf(t) >= from && dayOf(t) <= to).reduce((sum, t) => sum + t.amountCents, 0);
 

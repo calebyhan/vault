@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { TABS, isActiveTab } from "./tabs";
+import { BAR_TABS, isActiveTab } from "./tabs";
 
 export function BottomTabBar() {
   const pathname = usePathname();
@@ -20,7 +20,7 @@ export function BottomTabBar() {
           paddingRight: "max(0.5rem, env(safe-area-inset-right, 0px))",
         }}
       >
-        {TABS.map((tab) => {
+        {BAR_TABS.map((tab) => {
           const active = isActiveTab(pathname, tab.href);
           return (
             <Link

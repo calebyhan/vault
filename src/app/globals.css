@@ -162,6 +162,27 @@ select:focus-visible,
   }
 }
 
+/* What only the tab bar's layouts need, since the sidebar already has it (the way to Settings). */
+.app-phone-only {
+  display: inline-flex;
+}
+
+@media (min-width: 768px) {
+  .app-phone-only {
+    display: none;
+  }
+}
+
+/* A finger dragging along a chart picks days; up and down still scrolls the page. */
+.chart-plot {
+  touch-action: pan-y;
+}
+
+.chart-plot:has(input:focus-visible) {
+  outline: 2px solid var(--intaglio);
+  outline-offset: 3px;
+}
+
 /* Phones in landscape: the tab bar becomes a rail on the left. */
 @media (pointer: coarse) and (max-height: 480px) and (max-width: 1024px) {
   :root {
@@ -171,6 +192,10 @@ select:focus-visible,
 
   .app-sidebar {
     display: none;
+  }
+
+  .app-phone-only {
+    display: inline-flex;
   }
 
   .app-bottom-tab-bar {

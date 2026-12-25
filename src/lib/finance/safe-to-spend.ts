@@ -1,6 +1,7 @@
 import { addDateKeyDays, dateKeyDayDiff, safeTimeZone, zonedDateKey } from "@/lib/time-zone";
 import { isBillStream, isQuiet, nextOccurrence } from "./cadence";
 import { makeClassifier } from "./classify";
+import { spentOn } from "./day";
 import type { FinAccount, FinSettings, FinStream, FinTx } from "./types";
 
 // Safe to spend (plan: MVP feature specs → Safe to spend). All integer cents.
@@ -55,7 +56,7 @@ export function usualDailySpendCents(txs: FinTx[], accounts: FinAccount[], strea
   const total = txs
     .filter((t) => !recurring.has(t.id) && classifier.isSpending(t))
     .filter((t) => {
-      const day = t.authorizedDate ?? t.date;
+      const day = spentOn(t);
       return day >= from && day < today;
     })
     .reduce((sum, t) => sum + t.amountCents, 0);

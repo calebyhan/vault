@@ -25,6 +25,38 @@ export function netWorth(accounts: FinAccount[], txs: FinTx[]): NetWorth {
 
 export type SnapshotPoint = { accountId: string; date: string; currentCents: number | null; availableCents: number | null };
 
+/** What one balance adds to net worth; null for an account that doesn't count (hidden, or no longer linked). */
+function worth(s: SnapshotPoint, type: AccountType | undefined): number | null {
+  switch (type) {
+    case "depository":
+      return s.availableCents ?? s.currentCents ?? 0;
+    case "investment":
+      return s.currentCents ?? 0;
+    case "credit":
+    case "loan":
+      return -(s.currentCents ?? 0);
+    default:
+      return null;
+  }
+}
+
+/**
+ * Net worth on each day that has a snapshot, oldest first. An account with no row for a day keeps its
+ * last balance: a missed one isn't money gone. Before its first row it isn't counted, so linking an
+ * account steps the line up or down.
+ */
+export function netWorthHistory(snapshots: SnapshotPoint[], types: Map<string, AccountType>): { date: string; cents: number }[] {
+  const latest = new Map<string, number>();
+  const byDay = new Map<string, number>();
+  for (const s of [...snapshots].sort((a, b) => a.date.localeCompare(b.date))) {
+    const cents = worth(s, types.get(s.accountId));
+    if (cents === null) continue;
+    latest.set(s.accountId, cents);
+    byDay.set(s.date, [...latest.values()].reduce((total, c) => total + c, 0));
+  }
+  return [...byDay].map(([date, cents]) => ({ date, cents }));
+}
+
 /** "Up $240 since Nov 17": against the latest snapshot at least 30 days old, else when history starts. */
 export function netWorthChange(
   currentNetCents: number,
@@ -37,21 +69,7 @@ export function netWorthChange(
   const since = dates.filter((d) => d <= cutoff).at(-1);
   if (!since) return { historyStarts: dates[0] ?? null };
 
-  const then = snapshots
-    .filter((s) => s.date === since)
-    .reduce((total, s) => {
-      switch (types.get(s.accountId)) {
-        case "depository":
-          return total + (s.availableCents ?? s.currentCents ?? 0);
-        case "investment":
-          return total + (s.currentCents ?? 0);
-        case "credit":
-        case "loan":
-          return total - (s.currentCents ?? 0);
-        default:
-          return total;
-      }
-    }, 0);
+  const then = snapshots.filter((s) => s.date === since).reduce((total, s) => total + (worth(s, types.get(s.accountId)) ?? 0), 0);
   return { sinceDate: since, changeCents: currentNetCents - then };
 }
 

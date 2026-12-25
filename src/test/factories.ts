@@ -25,6 +25,7 @@ export function makeAccount(overrides: Partial<FinAccount> = {}): FinAccount {
 
 export function makeTx(overrides: Partial<FinTx> = {}): FinTx {
   const date = overrides.date ?? "2026-12-01";
+  const category = overrides.category === undefined ? "GENERAL_MERCHANDISE" : overrides.category;
   return {
     id: next("tx"),
     accountId: "acct-checking",
@@ -36,7 +37,9 @@ export function makeTx(overrides: Partial<FinTx> = {}): FinTx {
     name: "SYNTHETIC MERCHANT",
     merchantName: "Synthetic Merchant",
     merchantKey: "synthetic merchant",
-    category: "GENERAL_MERCHANDISE",
+    category,
+    // As the view does it, for a row with no grocery detail.
+    spendingGroup: category === "FOOD_AND_DRINK" ? "RESTAURANTS" : (category ?? "UNCATEGORIZED"),
     incomeOverride: null,
     spendingOverride: null,
     createdAt: `${date}T12:00:00Z`,

@@ -1,5 +1,5 @@
 import { addDateKeyDays, monthStartDateKey } from "@/lib/time-zone";
-import { PFC_PRIMARIES } from "./categories";
+import { FILTER_CATEGORIES } from "./categories";
 
 // Activity's filters live in the URL (?q=…&account=…&cat=…), so Back works and Home can deep-link
 // into a filtered view. Parsing is strict: anything malformed is dropped, never trusted.
@@ -44,7 +44,7 @@ export function parseActivityParams(p: Params): ActivityFilter {
   return {
     q: one(p, "q").trim().slice(0, 80),
     accounts: list(p, "account").filter((id) => UUID.test(id)),
-    categories: list(p, "cat").filter((c) => PFC_PRIMARIES.includes(c)),
+    categories: list(p, "cat").filter((c) => FILTER_CATEGORIES.includes(c)),
     range: RANGES.includes(range) ? range : "all",
     from: date(one(p, "from")),
     to: date(one(p, "to")),
@@ -113,6 +113,9 @@ export function filterHref(f: ActivityFilter, patch: Partial<ActivityFilter> = {
   const qs = params.toString().replaceAll("%2C", ",");
   return qs ? `/activity?${qs}` : "/activity";
 }
+
+/** A merchant's page under Spending. */
+export const merchantHref = (merchantKey: string) => `/spending/merchant?${new URLSearchParams({ m: merchantKey })}`;
 
 const AMOUNT = /^\$?(\d{1,7}(?:\.\d{1,2})?)$/;
 

@@ -1,4 +1,5 @@
-// Vault's five tabs (UI and navigation), shared by the tab bar, sidebar and transitions.
+// Vault's tabs (UI and navigation), shared by the tab bar, sidebar and transitions. A phone's bar holds
+// five, so Settings is in the sidebar only; on a phone it's the gear on Accounts.
 
 export interface Tab {
   href: string;
@@ -17,7 +18,17 @@ const iconProps = {
   "aria-hidden": true,
 };
 
-export const TABS: Tab[] = [
+const SettingsIcon = (
+  <svg {...iconProps}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" />
+  </svg>
+);
+
+export const SETTINGS_TAB: Tab = { href: "/settings", label: "Settings", icon: SettingsIcon };
+
+/** The phone's tab bar. */
+export const BAR_TABS: Tab[] = [
   {
     href: "/home",
     label: "Home",
@@ -33,6 +44,15 @@ export const TABS: Tab[] = [
     icon: (
       <svg {...iconProps}>
         <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />
+      </svg>
+    ),
+  },
+  {
+    href: "/spending",
+    label: "Spending",
+    icon: (
+      <svg {...iconProps}>
+        <path d="M4 20h16M6.5 16v-5M12 16V5M17.5 16V9" />
       </svg>
     ),
   },
@@ -58,17 +78,10 @@ export const TABS: Tab[] = [
       </svg>
     ),
   },
-  {
-    href: "/settings",
-    label: "Settings",
-    icon: (
-      <svg {...iconProps}>
-        <circle cx="12" cy="12" r="3" />
-        <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" />
-      </svg>
-    ),
-  },
 ];
+
+/** Every tab, as the sidebar shows them. */
+export const TABS: Tab[] = [...BAR_TABS, SETTINGS_TAB];
 
 export function isActiveTab(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);

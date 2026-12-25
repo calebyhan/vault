@@ -15,7 +15,7 @@ import {
 } from "@/app/(tabs)/activity/actions";
 import { categoryLabel, PFC_PRIMARIES } from "@/lib/activity/categories";
 import type { TxKind } from "@/lib/finance/classify";
-import { filterHref, parseActivityParams } from "@/lib/activity/params";
+import { filterHref, merchantHref, parseActivityParams } from "@/lib/activity/params";
 import { formatCents } from "@/lib/finance/money";
 import { weekdayDate } from "@/lib/format/date-key";
 import type { Toast } from "./UndoToast";
@@ -112,7 +112,8 @@ function RulePanel({
 
 /** Amount, dates and account: the facts the sheet shows but doesn't edit. */
 function TxFacts({ tx, outflow }: { tx: TxDetail; outflow: boolean }) {
-  const authorized = tx.authorizedDate && tx.authorizedDate !== tx.date ? `, authorized ${weekdayDate(tx.authorizedDate)}` : "";
+  // The day it was made, as the list dates it; the bank's own day when that's different.
+  const posted = tx.authorizedDate && tx.authorizedDate !== tx.date ? `, posted ${weekdayDate(tx.date)}` : "";
   return (
     <>
       <p className="text-wide text-[2rem] font-[760] leading-tight tabular-nums">
@@ -120,8 +121,8 @@ function TxFacts({ tx, outflow }: { tx: TxDetail; outflow: boolean }) {
         {formatCents(Math.abs(tx.amountCents), { dollars: true })}
       </p>
       <p className="text-secondary text-ink-soft">
-        {weekdayDate(tx.date)}
-        {authorized}
+        {weekdayDate(tx.authorizedDate ?? tx.date)}
+        {posted}
       </p>
       <p className="text-secondary text-ink-soft">
         {tx.account}
@@ -133,6 +134,7 @@ function TxFacts({ tx, outflow }: { tx: TxDetail; outflow: boolean }) {
 
 /** The bank's own description and the way to every charge from this merchant. */
 function TxFooter({ tx, onLeave }: { tx: TxDetail; onLeave: () => void }) {
+  const link = "inline-flex min-h-11 items-center text-body font-medium text-intaglio underline underline-offset-4";
   return (
     <>
       {tx.bankDescription && (
@@ -141,13 +143,16 @@ function TxFooter({ tx, onLeave }: { tx: TxDetail; onLeave: () => void }) {
         </p>
       )}
       {tx.merchantKey && (
-        <Link
-          href={filterHref(parseActivityParams({}), { merchant: tx.merchantKey })}
-          onClick={onLeave}
-          className="mt-4 inline-flex min-h-11 items-center text-body font-medium text-intaglio underline underline-offset-4"
-        >
-          See all {tx.merchant} charges
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-x-6">
+          <Link href={filterHref(parseActivityParams({}), { merchant: tx.merchantKey })} onClick={onLeave} className={link}>
+            See all {tx.merchant} charges
+          </Link>
+          {tx.amountCents > 0 && (
+            <Link href={merchantHref(tx.merchantKey)} className={link}>
+              Spending over time
+            </Link>
+          )}
+        </div>
       )}
     </>
   );

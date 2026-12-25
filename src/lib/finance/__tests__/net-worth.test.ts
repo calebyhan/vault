@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeAccount, makeLiability } from "@/test/factories";
 import { collegeStudent, IDS } from "@/test/scenario";
-import { cardStatus, netWorth, netWorthChange } from "../net-worth";
+import { cardStatus, netWorth, netWorthChange, netWorthHistory } from "../net-worth";
 
 const s = collegeStudent();
 const today = "2026-12-18";
@@ -68,6 +68,25 @@ describe("card status", () => {
     expect(cardStatus(amex, 1, makeLiability({ isOverdue: true }), today, 30).statement).toEqual({ kind: "overdue" });
     const noLimit = makeAccount({ type: "credit", limitCents: null });
     expect(cardStatus(noLimit, 5_000, null, today, 30)).toEqual({ utilizationPct: null, statementCloses: null, warn: false, statement: null });
+  });
+});
+
+describe("net worth history", () => {
+  const types = new Map([["cash", "depository"], ["card", "credit"], ["inv", "investment"]] as const);
+  const snap = (accountId: string, date: string, cents: number | null) => ({ accountId, date, currentCents: cents, availableCents: null });
+
+  it("adds each day up: cash and investments, less what's owed", () => {
+    const snaps = [snap("cash", "2026-12-01", 100_000), snap("card", "2026-12-01", 30_000), snap("inv", "2026-12-01", 50_000), snap("gone", "2026-12-01", 9)];
+    expect(netWorthHistory(snaps, types)).toEqual([{ date: "2026-12-01", cents: 120_000 }]);
+  });
+
+  it("carries an account's last balance over a day it has no snapshot for, rather than dropping it", () => {
+    const snaps = [snap("cash", "2026-12-01", 100_000), snap("card", "2026-12-01", 30_000), snap("cash", "2026-12-03", 90_000), snap("cash", "2026-12-04", 80_000), snap("card", "2026-12-04", 10_000)];
+    expect(netWorthHistory(snaps, types)).toEqual([
+      { date: "2026-12-01", cents: 70_000 },
+      { date: "2026-12-03", cents: 60_000 },
+      { date: "2026-12-04", cents: 70_000 },
+    ]);
   });
 });
 

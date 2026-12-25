@@ -70,7 +70,7 @@ export default async function SettingsPage() {
   const user = loaded?.user ?? null;
 
   return (
-    <TabPage title="Settings">
+    <TabPage title="Settings" back={{ href: "/accounts", label: "Accounts", phoneOnly: true }}>
       {loaded && (
         <section aria-labelledby="money-heading" className="mt-10 border-t border-rule pt-7">
           <h2 id="money-heading" className="text-section font-semibold">

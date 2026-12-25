@@ -1,10 +1,12 @@
 import { formatCents } from "@/lib/finance/money";
-import { cardStatus, netWorth, netWorthChange, type SnapshotPoint } from "@/lib/finance/net-worth";
+import { cardStatus, netWorth, netWorthChange, netWorthHistory, type SnapshotPoint } from "@/lib/finance/net-worth";
 import { owedOnCards } from "@/lib/finance/safe-to-spend";
 import type { AccountType } from "@/lib/finance/types";
+import { lineChart, type LineChartData } from "@/lib/format/chart";
 import { shortDate } from "@/lib/format/date-key";
 import type { FinanceData } from "@/lib/queries/finance";
-import { safeTimeZone, zonedDateKey } from "@/lib/time-zone";
+import { dateKeyDayDiff, safeTimeZone, zonedDateKey } from "@/lib/time-zone";
+import { HISTORY_MIN_DAYS } from "./account-sheet";
 
 // The money parts of the Accounts tab (plan: UI and navigation → Accounts): the net worth block and
 // each card's owed amount, utilization and statement state. Pure.
@@ -20,10 +22,32 @@ export type CardView = {
 
 export type AccountsFinance = {
   netWorth: { headline: string; rows: { label: string; cents: number }[]; change: string };
+  /** Null until there's a month of snapshots, like the account sheets' charts. */
+  history: LineChartData | null;
   cards: Map<string, CardView>;
 };
 
 const whole = (cents: number) => formatCents(cents, { dollars: true, whole: true });
+
+/** Net worth day by day, ending at today's live number so the line meets the headline above it. */
+function historyChart(snapshots: SnapshotPoint[], types: Map<string, AccountType>, today: string, netCents: number): LineChartData | null {
+  const past = netWorthHistory(snapshots, types).filter((d) => d.date < today);
+  if (past.length < HISTORY_MIN_DAYS) return null;
+  const days = [...past, { date: today, cents: netCents }];
+  const span = dateKeyDayDiff(days[0].date, today);
+  return lineChart(
+    days.map((d) => ({
+      // By date, not by position: a missed snapshot leaves its gap.
+      x: dateKeyDayDiff(days[0].date, d.date) / span,
+      label: shortDate(d.date),
+      cents: d.cents,
+      usualCents: null,
+      readout: `${shortDate(d.date)}: ${whole(d.cents)}`,
+    })),
+    days.length - 1,
+    false
+  );
+}
 
 export function buildAccountsFinance(data: FinanceData, snapshots: SnapshotPoint[], now: Date): AccountsFinance {
   const today = zonedDateKey(now, safeTimeZone(data.settings.timeZone, "America/New_York"));
@@ -70,5 +94,5 @@ export function buildAccountsFinance(data: FinanceData, snapshots: SnapshotPoint
     });
   }
 
-  return { netWorth: { headline: whole(nw.netCents), rows, change: changeText }, cards };
+  return { netWorth: { headline: whole(nw.netCents), rows, change: changeText }, history: historyChart(snapshots, types, today, nw.netCents), cards };
 }

@@ -11,9 +11,9 @@ test.describe("app shell", () => {
   for (const [path, heading] of [
     ["/home", "Home"],
     ["/activity", "Activity"],
+    ["/spending", "Spending"],
     ["/recurring", "Recurring"],
     ["/accounts", "Accounts"],
-    ["/settings", "Settings"],
   ] as const) {
     test(`${path} renders on paper with the tab marked current, and passes axe`, async ({ page }) => {
       await page.goto(path);
@@ -33,6 +33,22 @@ test.describe("app shell", () => {
     await nav.getByRole("link", { name: "Accounts" }).click();
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
+  });
+
+  test("settings is the gear on Accounts on a phone, and in the sidebar on a desktop", async ({ page }) => {
+    await page.goto("/accounts");
+    const nav = page.getByRole("navigation", { name: "Primary" }).locator("visible=true");
+    await expect(nav.getByRole("link")).toHaveText(["Home", "Activity", "Spending", "Recurring", "Accounts"]);
+    await page.getByRole("main").getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole("main").getByRole("link", { name: "Accounts" }).click();
+    await expect(page).toHaveURL(/\/accounts$/);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.getByRole("main").getByRole("link", { name: "Settings" })).toBeHidden();
+    await nav.getByRole("link", { name: "Settings" }).click();
+    await expect(nav.locator('[aria-current="page"]')).toHaveAttribute("href", "/settings");
   });
 
   test("settings shows push controls and sign-out", async ({ page }) => {

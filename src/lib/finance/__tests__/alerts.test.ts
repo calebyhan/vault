@@ -99,6 +99,15 @@ describe("each trigger's edges", () => {
   });
 });
 
+describe("possible duplicates that posted later than they were made", () => {
+  it("links to the days Activity lists them under", () => {
+    const twin = (id: string, date: string, authorizedDate: string) =>
+      makeTx({ id, accountId: IDS.amex, date, authorizedDate, amountCents: 4_200, merchantKey: "cafe", createdAt: "2026-12-18T10:00:00Z" });
+    const alerts = findAlerts({ ...s, txs: [twin("a", "2026-12-16", "2026-12-15"), twin("b", "2026-12-17", "2026-12-14")], streams: [], liabilities: [] }, s.now);
+    expect(alerts.find((a) => a.type === "possible_duplicate")?.payload).toMatchObject({ from: "2026-12-14", to: "2026-12-15" });
+  });
+});
+
 describe("dayPhrase", () => {
   it("says today, tomorrow, a weekday within the week, else the date", async () => {
     const { dayPhrase } = await import("../alerts");

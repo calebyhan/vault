@@ -1,4 +1,5 @@
 import type { Classifier, TxKind } from "@/lib/finance/classify";
+import { spentOn } from "@/lib/finance/day";
 import type { FinTx } from "@/lib/finance/types";
 import { weekdayDate } from "@/lib/format/date-key";
 import { categoryLabel, TRANSFER_CATEGORIES } from "./categories";
@@ -23,7 +24,7 @@ export type ActivityDay = { date: string; heading: string; spentCents: number; r
 
 export function groupDays(txs: FinTx[], classifier: Classifier, accountLabels: Map<string, string>): ActivityDay[] {
   const byDay = new Map<string, FinTx[]>();
-  for (const t of txs) byDay.set(t.date, [...(byDay.get(t.date) ?? []), t]);
+  for (const t of txs) byDay.set(spentOn(t), [...(byDay.get(spentOn(t)) ?? []), t]);
 
   return [...byDay.entries()]
     .sort(([a], [b]) => b.localeCompare(a))

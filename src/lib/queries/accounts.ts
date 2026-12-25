@@ -130,22 +130,24 @@ export async function getAccountsView(supabase: SupabaseClient, nowMs: number): 
   };
 }
 
+/** A year of net worth, which also covers its 30-day change. */
+const NET_WORTH_DAYS = 365;
+
 /** Net worth and card status for the Accounts tab, read with the user's own client (RLS). */
 export async function getAccountsFinance(db: SupabaseClient, userId: string, now: Date): Promise<AccountsFinance> {
   const data = await loadFinance(db, userId, now);
   const today = zonedDateKey(now, safeTimeZone(data.settings.timeZone, "America/New_York"));
-  // 45 days covers the 30-day comparison even if the daily job missed a few runs.
-  const [recent, first] = await Promise.all([
+  const rows = await fetchAll("balance history", (a, b) =>
     db
       .from("balance_snapshots")
       .select("account_id, snapshot_date, current_balance, available_balance")
       .eq("user_id", userId)
-      .gte("snapshot_date", addDateKeyDays(today, -45))
-      .lte("snapshot_date", addDateKeyDays(today, -30)),
-    db.from("balance_snapshots").select("account_id, snapshot_date, current_balance, available_balance").eq("user_id", userId).order("snapshot_date").limit(1),
-  ]);
-  if (recent.error || first.error) throw new Error(`Couldn't load balance history: ${(recent.error ?? first.error)!.message}`);
-  const points: SnapshotPoint[] = [...(recent.data ?? []), ...(first.data ?? [])].map((r) => ({
+      .gte("snapshot_date", addDateKeyDays(today, -NET_WORTH_DAYS))
+      .order("snapshot_date")
+      .order("account_id")
+      .range(a, b)
+  );
+  const points: SnapshotPoint[] = rows.map((r) => ({
     accountId: String(r.account_id),
     date: String(r.snapshot_date),
     currentCents: toCents(r.current_balance as number | null),

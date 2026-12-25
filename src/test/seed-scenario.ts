@@ -90,6 +90,7 @@ export async function seedScenario(db: SupabaseClient, userId: string, scenario:
         merchant_name: t.merchantName,
         merchant_key: t.merchantKey,
         pfc_primary: t.category,
+        pfc_detailed: t.spendingGroup === "GROCERIES" ? "FOOD_AND_DRINK_GROCERIES" : null,
         pfc_confidence: "HIGH",
         income_override: t.incomeOverride,
         spending_override: t.spendingOverride,

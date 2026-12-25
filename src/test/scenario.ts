@@ -55,7 +55,7 @@ export function collegeStudent(): Scenario {
     add(`dd-tue-${week}`, { accountId: IDS.amex, date: day(monday, 1), amountCents: 2340, name: "DOORDASH*CHIPOTLE", merchantName: "DoorDash", merchantKey: "doordash", category: "FOOD_AND_DRINK" });
     add(`chipotle-${week}`, { accountId: IDS.amex, date: day(monday, 2), amountCents: 1485, name: "CHIPOTLE 1234", merchantName: "Chipotle", merchantKey: "chipotle", category: "FOOD_AND_DRINK" });
     add(`dd-fri-${week}`, { accountId: IDS.amex, date: day(monday, 4), amountCents: 1875, name: "DOORDASH*THAI", merchantName: "DoorDash", merchantKey: "doordash", category: "FOOD_AND_DRINK" });
-    add(`tj-${week}`, { accountId: IDS.freedom, date: day(monday, 6), amountCents: 4630, name: "TRADER JOE S #552", merchantName: "Trader Joe's", merchantKey: "trader joes", category: "FOOD_AND_DRINK" });
+    add(`tj-${week}`, { accountId: IDS.freedom, date: day(monday, 6), amountCents: 4630, name: "TRADER JOE S #552", merchantName: "Trader Joe's", merchantKey: "trader joes", category: "FOOD_AND_DRINK", spendingGroup: "GROCERIES" });
   }
   add("dd-tue-now", { accountId: IDS.amex, date: "2026-12-15", amountCents: 2340, name: "DOORDASH*CHIPOTLE", merchantName: "DoorDash", merchantKey: "doordash", category: "FOOD_AND_DRINK" });
   add("chipotle-now", { accountId: IDS.amex, date: "2026-12-16", amountCents: 1485, name: "CHIPOTLE 1234", merchantName: "Chipotle", merchantKey: "chipotle", category: "FOOD_AND_DRINK" });

@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { dateKeyDayDiff, zonedDateKey } from "../src/lib/time-zone";
-import { collegeStudent, SCENARIO_NOW, shiftScenario } from "../src/test/scenario";
+import { collegeStudent, IDS, SCENARIO_NOW, shiftScenario } from "../src/test/scenario";
 import { seedScenario } from "../src/test/seed-scenario";
 import { E2E } from "./support/constants";
 
@@ -79,6 +79,8 @@ async function seedConnections(admin: SupabaseClient) {
   // Payloads as findAlerts writes them, so each row links where it can be acted on (alertHref).
   const { data: amex, error: amexError } = await admin.from("accounts").select("id").eq("plaid_account_id", "e2e-acct-amex").single();
   must("amex account", amexError);
+  // Keyed as the notifications tick keys it, so a tick run by the cron spec doesn't add a second one.
+  const amexDue = scenario.liabilities.find((l) => l.accountId === IDS.amex)!.nextPaymentDueDate;
   const dateOf = (id: string) => scenario.txs.find((t) => t.id === id)!.date;
   must(
     "alerts",
@@ -106,7 +108,7 @@ async function seedConnections(admin: SupabaseClient) {
         {
           user_id: userId,
           type: "statement_due",
-          dedupe_key: "e2e-amex-due",
+          dedupe_key: `${amex!.id}:${amexDue}`,
           payload: { title: "Gold 1004: $486.20 due Monday", body: "No payment has posted since the statement.", accountId: amex!.id },
         },
       ])

@@ -3,6 +3,7 @@ import { shortInstitution } from "@/lib/format/institution";
 import { addDateKeyDays, isoDayFromDateKey } from "@/lib/time-zone";
 import { isBillStream, isQuiet } from "./cadence";
 import { makeClassifier } from "./classify";
+import { spentOn as dayOf } from "./day";
 import type { SnapshotPoint } from "./net-worth";
 import { priceIncrease, streamCharges, streamLabel } from "./radar";
 import { committedBills } from "./safe-to-spend";
@@ -106,7 +107,6 @@ export function sourceName(tx: FinTx, aliases: Map<string, string>): string {
   return tx.name ? titleCase(tx.name) : "Unknown";
 }
 
-const dayOf = (t: FinTx) => t.authorizedDate ?? t.date;
 const pct = (delta: number, base: number) => Math.round((delta / base) * 100);
 
 function median(values: number[]): number {

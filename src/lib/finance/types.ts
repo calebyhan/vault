@@ -33,6 +33,8 @@ export type FinTx = {
   merchantKey: string | null;
   /** v_transactions.effective_category: override → rule → AI guess → Plaid's PFC primary. */
   category: string | null;
+  /** v_transactions.spending_group: the category, with groceries apart from other food; what Spending totals by. */
+  spendingGroup: string;
   incomeOverride: boolean | null;
   spendingOverride: boolean | null;
   /** When vault first stored the row (alerts only look at recent arrivals). */
