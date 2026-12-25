@@ -4,7 +4,7 @@
 // sign-out sends CLEAR_VAULT_CACHE, and nothing under /api/ is ever cached
 // (in particular /api/plaid/*).
 const CACHE_PREFIX = "vault-pwa-";
-const CACHE_VERSION = "vault-pwa-v1";
+const CACHE_VERSION = "vault-pwa-v2";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;
 

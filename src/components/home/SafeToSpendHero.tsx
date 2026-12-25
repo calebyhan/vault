@@ -90,7 +90,7 @@ export function SafeToSpendHero({
       <dialog
         ref={dialogRef}
         aria-labelledby="breakdown-title"
-        className="sheet m-0 mt-auto w-full max-w-none rounded-t-2xl border border-rule bg-raised p-6 text-ink backdrop:bg-ink/30 sm:m-auto sm:max-w-md sm:rounded-2xl"
+        className="sheet m-0 mt-auto w-full max-w-none rounded-t-2xl border border-rule bg-raised p-6 text-ink backdrop:bg-scrim sm:m-auto sm:max-w-md sm:rounded-2xl"
       >
         <h2 id="breakdown-title" className="text-section font-semibold">
           How safe to spend adds up

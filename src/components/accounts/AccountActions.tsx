@@ -71,7 +71,7 @@ export function LinkInstitution({ confirm, refusal }: { confirm: string | null; 
       <dialog
         ref={dialogRef}
         aria-labelledby="link-sheet-title"
-        className="sheet m-0 mt-auto w-full max-w-none rounded-t-2xl border border-rule bg-raised p-6 text-ink backdrop:bg-ink/30 sm:m-auto sm:max-w-md sm:rounded-2xl"
+        className="sheet m-0 mt-auto w-full max-w-none rounded-t-2xl border border-rule bg-raised p-6 text-ink backdrop:bg-scrim sm:m-auto sm:max-w-md sm:rounded-2xl"
       >
         <h2 id="link-sheet-title" className="text-section font-semibold">
           Link an institution

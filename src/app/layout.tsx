@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    // Dark status-bar text on the light paper.
+    // iOS picks the status bar's text to suit the mode; the black styles would always be white on paper.
     statusBarStyle: "default",
     title: "Vault",
   },
@@ -25,7 +25,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#E6EBE5",
+  // The page's ground in each mode (globals.css), so the browser's own bar matches it.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#E6EBE5" },
+    { media: "(prefers-color-scheme: dark)", color: "#15191C" },
+  ],
   viewportFit: "cover",
 };
 

@@ -6,15 +6,47 @@
    focus ring) comes from axis; the look does not. No glass, blur, gradients,
    uppercase labels or global user-select: none. */
 
-:root {
+/* Every color, once per mode, as "r g b" so Tailwind can add opacity (tailwind.config.ts names them).
+   Components never say which mode they're in. ::backdrop is listed because older Safari doesn't let
+   it inherit variables. Contrast is checked in src/lib/__tests__/theme.test.ts. */
+:root,
+::backdrop {
   color-scheme: light;
-  --ground: #e6ebe5;
-  --raised: #f4f6f2;
-  --ink: #1c2b2a;
-  --ink-soft: #4f615c;
-  --intaglio: #4e3f86;
-  --rule: #cdd5cc;
-  --nav: #dde3dc;
+  --ground: 230 235 229;
+  --raised: 244 246 242;
+  --nav: 221 227 220;
+  --ink: 28 43 42;
+  --ink-soft: 79 97 92;
+  --intaglio: 78 63 134;
+  --warn: 147 84 20;
+  --alert: 166 58 46;
+  --tick-empty: 201 209 200;
+  --rule: 205 213 204;
+  --rule-soft: 214 221 213;
+  --button-edge: 195 204 194;
+  /* Behind an open sheet: always darkens the page, so it can't be the ink of either mode. */
+  --scrim: 28 43 42 / 0.3;
+}
+
+/* Steel (Visual design): the same intaglio, lightened to read on a dark ground. */
+@media (prefers-color-scheme: dark) {
+  :root,
+  ::backdrop {
+    color-scheme: dark;
+    --ground: 21 25 28;
+    --raised: 31 37 41;
+    --nav: 26 31 35;
+    --ink: 231 233 228;
+    --ink-soft: 162 173 169;
+    --intaglio: 156 140 221;
+    --warn: 215 154 85;
+    --alert: 231 127 112;
+    --tick-empty: 52 60 65;
+    --rule: 41 49 54;
+    --rule-soft: 35 42 46;
+    --button-edge: 58 68 73;
+    --scrim: 0 0 0 / 0.6;
+  }
 }
 
 * {
@@ -28,8 +60,8 @@ html {
 
 html,
 body {
-  background: var(--ground);
-  color: var(--ink);
+  background: rgb(var(--ground));
+  color: rgb(var(--ink));
   font-family: var(--font-mona), system-ui, sans-serif;
   /* All money uses tabular figures so columns line up; simplest to set it everywhere. */
   font-variant-numeric: tabular-nums;
@@ -45,7 +77,7 @@ body {
 }
 
 ::selection {
-  background: rgba(78, 63, 134, 0.22);
+  background: rgb(var(--intaglio) / 0.28);
 }
 
 button,
@@ -58,6 +90,11 @@ dialog {
   color: inherit;
 }
 
+/* Tailwind's own placeholder grey is one fixed color, too pale on paper. */
+::placeholder {
+  color: rgb(var(--ink-soft));
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -65,7 +102,7 @@ textarea:focus-visible,
 select:focus-visible,
 [role="button"]:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--intaglio) !important;
+  outline: 2px solid rgb(var(--intaglio)) !important;
   outline-offset: 3px;
 }
 
@@ -136,7 +173,7 @@ select:focus-visible,
     height: max(3.25rem, calc(env(safe-area-inset-top, 0px) + 2.25rem));
     opacity: var(--mobile-top-fade-opacity);
     pointer-events: none;
-    background: linear-gradient(180deg, rgba(230, 235, 229, 0.96) 0%, rgba(230, 235, 229, 0.8) 56%, rgba(230, 235, 229, 0) 100%);
+    background: linear-gradient(180deg, rgb(var(--ground) / 0.96) 0%, rgb(var(--ground) / 0.8) 56%, rgb(var(--ground) / 0) 100%);
   }
 }
 
@@ -179,7 +216,7 @@ select:focus-visible,
 }
 
 .chart-plot:has(input:focus-visible) {
-  outline: 2px solid var(--intaglio);
+  outline: 2px solid rgb(var(--intaglio));
   outline-offset: 3px;
 }
 
@@ -206,7 +243,7 @@ select:focus-visible,
     left: 0;
     width: var(--mobile-landscape-rail-w);
     border-top: 0;
-    border-right: 1px solid var(--rule);
+    border-right: 1px solid rgb(var(--rule));
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px) !important;
   }

@@ -291,7 +291,7 @@ export function TransactionSheet({
       ref={ref}
       onClose={onClose}
       aria-labelledby="tx-sheet-title"
-      className="sheet m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-rule bg-raised p-6 text-ink backdrop:bg-ink/30 sm:m-auto sm:max-w-md sm:rounded-2xl"
+      className="sheet m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-rule bg-raised p-6 text-ink backdrop:bg-scrim sm:m-auto sm:max-w-md sm:rounded-2xl"
     >
       <div className="flex items-start justify-between gap-4">
         <h2 id="tx-sheet-title" className="text-condensed text-section font-semibold">

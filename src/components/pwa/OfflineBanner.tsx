@@ -81,7 +81,7 @@ export function OfflineBanner() {
     <dialog
       open
       aria-labelledby="offline-dialog-title"
-      className="fixed inset-0 z-[100] m-0 flex h-full max-h-none w-full max-w-none items-end justify-center border-0 bg-ink/30 p-0 sm:items-center"
+      className="fixed inset-0 z-[100] m-0 flex h-full max-h-none w-full max-w-none items-end justify-center border-0 bg-scrim p-0 sm:items-center"
     >
       <div
         className="absolute inset-0"

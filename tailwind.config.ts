@@ -1,6 +1,6 @@
 import type { Config } from "tailwindcss";
 
-// Security paper tokens (Visual design). Every text color meets WCAG AA on ground, raised and nav.
+// Security paper and steel (Visual design). The values, one set per mode, are in src/app/globals.css.
 const config: Config = {
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
@@ -10,18 +10,19 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ground: "#E6EBE5",
-        raised: "#F4F6F2",
-        ink: "#1C2B2A",
-        "ink-soft": "#4F615C",
-        intaglio: "#4E3F86",
-        warn: "#935414",
-        alert: "#A63A2E",
-        "tick-empty": "#C9D1C8",
-        rule: "#CDD5CC",
-        "rule-soft": "#D6DDD5",
-        nav: "#DDE3DC",
-        "button-edge": "#C3CCC2",
+        ground: "rgb(var(--ground) / <alpha-value>)",
+        raised: "rgb(var(--raised) / <alpha-value>)",
+        nav: "rgb(var(--nav) / <alpha-value>)",
+        ink: "rgb(var(--ink) / <alpha-value>)",
+        "ink-soft": "rgb(var(--ink-soft) / <alpha-value>)",
+        intaglio: "rgb(var(--intaglio) / <alpha-value>)",
+        warn: "rgb(var(--warn) / <alpha-value>)",
+        alert: "rgb(var(--alert) / <alpha-value>)",
+        "tick-empty": "rgb(var(--tick-empty) / <alpha-value>)",
+        rule: "rgb(var(--rule) / <alpha-value>)",
+        "rule-soft": "rgb(var(--rule-soft) / <alpha-value>)",
+        "button-edge": "rgb(var(--button-edge) / <alpha-value>)",
+        scrim: "rgb(var(--scrim))",
       },
       fontFamily: {
         sans: ["var(--font-mona)", "system-ui", "sans-serif"],

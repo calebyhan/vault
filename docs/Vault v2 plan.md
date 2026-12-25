@@ -772,8 +772,20 @@ The look of a check or banknote: cool green-grey paper, engraved blue-green ink,
 
 Every text color was checked against `ground` and `raised` and meets WCAG AA (4.5:1 or better). The lowest is `warn` on `ground` at 4.9:1.
 
-- **PWA chrome:** in `manifest.json`, `theme_color` and `background_color` are `#E6EBE5`, so the splash screen and status bar match the paper.
-- **Night use:** MVP ships light only. A dark mode later starts from the rejected steel direction (`#15191C` ground, `#E7E9E4` ink), with intaglio lightened for dark backgrounds instead of brass. That keeps one identity across both modes.
+- **PWA chrome:** in `manifest.json`, `theme_color` and `background_color` are `#E6EBE5`, so the splash screen matches the paper. A manifest has one set of colors, so the splash stays light in dark mode; the browser bar follows the mode (`viewport.themeColor`).
+- **Dark mode: steel (built Dec 25, 2026).** The rejected steel direction’s ground and ink, with intaglio lightened for dark backgrounds instead of brass, so it’s one identity in both modes. It follows the device; there’s no switch in Vault.
+
+  | Token | Dark | Token | Dark |
+  | --- | --- | --- | --- |
+  | `ground` | `#15191C` | `warn` / `alert` | `#D79A55` / `#E77F70` |
+  | `raised` | `#1F2529` | `tick-empty` | `#343C41` |
+  | `ink` | `#E7E9E4` | `rule` / `rule-soft` | `#293136` / `#232A2E` |
+  | `ink-soft` | `#A2ADA9` | `nav` | `#1A1F23` |
+  | `intaglio` | `#9C8CDD` | `button-edge` | `#3A4449` |
+
+  - **Both modes live in `globals.css` as variables** and Tailwind only names them, so no component says which mode it’s in. A unit test holds every text color to 4.5:1 on every surface in both modes, and the offline page and browser bar (which can’t use the variables) to the same values. axe runs on every page in dark too.
+  - **The scrim behind a sheet is its own token.** It was ink at 30%, which in dark would have lightened the page.
+  - The service worker’s cache version went up, because the offline page is only cached when a new worker installs.
 
 ### Typography
 
@@ -1222,7 +1234,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
   - **Backups.** Check what the Supabase free plan actually keeps. If it isn't enough, schedule the existing JSON export to storage I own.
   - **Decide the Preview question** below (keep Preview locked, as recommended).
 - **Use it for a week alongside M5.** The first pushed recap is Monday Dec 21. Note what feels wrong on real data and add it here before choosing what follows.
-- **After M5:** ~~dark mode, then the net worth timeline~~ Spending came first (below), then dark mode (from the steel palette, Visual design).
+- **After M5:** ~~dark mode, then the net worth timeline~~ Spending came first (below), then dark mode (Visual design), both built Dec 25, 2026.
 
 **M6: Spending (built Dec 25, 2026).** Vault computed category totals for the recap but nothing let me browse them. The spec is under UI and navigation → Spending.
 - **Migration `007_spending.sql` needs `supabase db push` before deploy:** every tab’s query reads the view’s two new columns.
@@ -1245,7 +1257,7 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - [x] Plaid team: none yet. A new team should be on the Trial plan. Confirm this in M0.
 - [x] Fidelity cash management account: none, so Fidelity is investments only.
 - [x] Name: keep “Vault.”
-- [x] Visual direction: Security paper (light). Dark mode later, built from the steel palette.
+- [x] Visual direction: Security paper (light). Dark mode from the steel palette, done Dec 25, 2026.
 - [x] Tab label: “Recurring” (fits under its icon). Route `/recurring`.
 - [x] Trial products: the 8-product bundle includes Recurring, Liabilities and Investments.
 - [x] When an Item counts: at the `public_token` exchange. Check for duplicates before exchanging.
