@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 const EXPORT_LINK = "inline-flex min-h-11 items-center justify-center rounded-[10px] border border-button-edge bg-raised px-4 text-secondary font-medium";
 
-const ALERT_COLUMNS = ["statement_due", "high_utilization", "price_increase", "large_charge", "possible_duplicate", "connection_broken", "consent_expiring", "snapshot_missed", "weekly_recap"];
+const ALERT_COLUMNS = ["statement_due", "high_utilization", "price_increase", "large_charge", "possible_duplicate", "refund_overdue", "connection_broken", "consent_expiring", "snapshot_missed", "weekly_recap"];
 
 /** Postgres numeric → the form's "200.00" without float rounding. */
 function amount(value: unknown, fallback: string): string {

@@ -14,6 +14,8 @@ export type ActivityRow = {
   amountCents: number;
   inflow: boolean;
   pending: boolean;
+  /** Where a refund I'm expecting stands, in words; null when I'm not. */
+  refund: string | null;
   /** Moves between my own accounts and card payments. */
   muted: boolean;
   /** How it counts now: spending, income or neither. */
@@ -22,7 +24,7 @@ export type ActivityRow = {
 
 export type ActivityDay = { date: string; heading: string; spentCents: number; rows: ActivityRow[] };
 
-export function groupDays(txs: FinTx[], classifier: Classifier, accountLabels: Map<string, string>): ActivityDay[] {
+export function groupDays(txs: FinTx[], classifier: Classifier, accountLabels: Map<string, string>, refundLabels: Map<string, string> = new Map()): ActivityDay[] {
   const byDay = new Map<string, FinTx[]>();
   for (const t of txs) byDay.set(spentOn(t), [...(byDay.get(spentOn(t)) ?? []), t]);
 
@@ -51,6 +53,7 @@ export function groupDays(txs: FinTx[], classifier: Classifier, accountLabels: M
             amountCents,
             inflow,
             pending: t.pending,
+            refund: refundLabels.get(t.id) ?? null,
             muted: kind === "other" && t.category !== null && TRANSFER_CATEGORIES.has(t.category),
             kind,
           };

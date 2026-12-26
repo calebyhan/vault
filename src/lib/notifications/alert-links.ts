@@ -23,6 +23,7 @@ function duplicateHref(payload: Record<string, unknown>): string {
 export function alertHref(type: string, payload: Record<string, unknown>): string {
   switch (type) {
     case "large_charge":
+    case "refund_overdue":
       return txHref(text(payload.transactionId));
     case "possible_duplicate":
       return duplicateHref(payload);

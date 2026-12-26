@@ -9,6 +9,7 @@ function prefs(overrides: Partial<NotificationPreferences> = {}): NotificationPr
     price_increase_enabled: true,
     large_charge_enabled: true,
     possible_duplicate_enabled: true,
+    refund_overdue_enabled: true,
     connection_broken_enabled: true,
     consent_expiring_enabled: true,
     snapshot_missed_enabled: true,

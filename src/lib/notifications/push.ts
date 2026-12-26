@@ -7,6 +7,7 @@ export const ALERT_TYPES = [
   "price_increase",
   "large_charge",
   "possible_duplicate",
+  "refund_overdue",
   "connection_broken",
   "consent_expiring",
   "snapshot_missed",

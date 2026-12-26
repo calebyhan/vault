@@ -42,6 +42,16 @@ test.describe("dark mode", () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test("placeholders are the soft ink of either mode (axe doesn't check them)", async ({ page, context, baseURL }) => {
+    await signInAs(context, E2E.allowedUser, baseURL!);
+    await page.goto("/activity");
+    const search = page.getByLabel("Search merchants, notes and amounts");
+    const color = () => search.evaluate((el) => getComputedStyle(el, "::placeholder").color);
+    expect(await color()).toBe("rgb(162, 173, 169)");
+    await page.emulateMedia({ colorScheme: "light" });
+    expect(await color()).toBe("rgb(79, 97, 92)");
+  });
+
   test("changes with the device, without a reload", async ({ page }) => {
     await page.goto("/login");
     await page.emulateMedia({ colorScheme: "light" });

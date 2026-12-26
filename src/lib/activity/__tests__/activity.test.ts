@@ -14,7 +14,7 @@ describe("activity filters in the URL", () => {
       range: "custom",
       from: "2026-12-01",
       to: "bad",
-      flags: "pending,note,bogus",
+      flags: "pending,note,refund,bogus",
       transfers: "hidden",
       merchant: "doordash",
     });
@@ -28,6 +28,7 @@ describe("activity filters in the URL", () => {
       pending: true,
       note: true,
       ai: false,
+      refund: true,
       transfers: "hidden",
       merchant: "doordash",
     });
@@ -53,6 +54,8 @@ describe("activity filters in the URL", () => {
     const f = parseActivityParams({ cat: "TRAVEL" });
     expect(filterHref(f, { merchant: "doordash" })).toBe("/activity?cat=TRAVEL&merchant=doordash");
     expect(filterHref(f, { categories: [] })).toBe("/activity");
+    expect(filterHref(f, { categories: [], refund: true })).toBe("/activity?flags=refund");
+    expect(isFiltered({ ...f, categories: [], refund: true })).toBe(true);
   });
 });
 

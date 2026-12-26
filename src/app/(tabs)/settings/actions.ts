@@ -84,6 +84,7 @@ const SWITCHABLE = [
   "price_increase",
   "large_charge",
   "possible_duplicate",
+  "refund_overdue",
   "connection_broken",
   "consent_expiring",
   "snapshot_missed",

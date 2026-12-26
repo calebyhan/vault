@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 // decides what's mine; JSON is everything exportable, CSV is the ledger.
 
 const TX_COLUMNS =
-  "id, account_id, plaid_transaction_id, pending_transaction_id, pending, date, authorized_date, amount, merchant_name, name, merchant_key, pfc_primary, pfc_detailed, pfc_confidence, category_override, effective_category, category_source, note, income_override, spending_override, source, created_at";
+  "id, account_id, plaid_transaction_id, pending_transaction_id, pending, date, authorized_date, amount, merchant_name, name, merchant_key, pfc_primary, pfc_detailed, pfc_confidence, category_override, effective_category, category_source, note, income_override, spending_override, refund_expected_by, source, created_at";
 
 export async function GET(request: NextRequest) {
   const { supabase: db, user } = await getSession();

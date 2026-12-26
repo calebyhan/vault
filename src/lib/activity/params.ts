@@ -16,6 +16,8 @@ export type ActivityFilter = {
   pending: boolean;
   note: boolean;
   ai: boolean;
+  /** Charges still waiting on a refund. */
+  refund: boolean;
   transfers: "shown" | "hidden";
   merchant: string | null;
 };
@@ -51,6 +53,7 @@ export function parseActivityParams(p: Params): ActivityFilter {
     pending: flags.has("pending"),
     note: flags.has("note"),
     ai: flags.has("ai"),
+    refund: flags.has("refund"),
     transfers: one(p, "transfers") === "hidden" ? "hidden" : "shown",
     merchant: merchant === "" ? null : merchant,
   };
@@ -74,6 +77,7 @@ export function isFiltered(f: ActivityFilter): boolean {
     f.pending ||
     f.note ||
     f.ai ||
+    f.refund ||
     f.transfers === "hidden" ||
     f.merchant !== null
   );
@@ -106,7 +110,7 @@ export function filterHref(f: ActivityFilter, patch: Partial<ActivityFilter> = {
   if (g.range !== "all") params.set("range", g.range);
   if (g.range === "custom" && g.from) params.set("from", g.from);
   if (g.range === "custom" && g.to) params.set("to", g.to);
-  const flags = [g.pending && "pending", g.note && "note", g.ai && "ai"].filter(Boolean);
+  const flags = [g.pending && "pending", g.note && "note", g.ai && "ai", g.refund && "refund"].filter(Boolean);
   if (flags.length) params.set("flags", flags.join(","));
   if (g.transfers === "hidden") params.set("transfers", "hidden");
   if (g.merchant) params.set("merchant", g.merchant);

@@ -50,6 +50,65 @@ async function snapshotOn(date: string) {
   if (write.error) throw write.error;
 }
 
+describe("runNotifications: refunds I'm expecting", () => {
+  const run = (send: ReturnType<typeof fakeSend>["send"], now = NOON_NY) => runNotifications({ db, now: () => now, send, pushAlerts: true, pushRecaps: false });
+  const expectBy = async (id: string, by: string | null) => {
+    const { error } = await db.from("transactions").update({ refund_expected_by: by }).eq("plaid_transaction_id", `${userId}-${id}`);
+    if (error) throw error;
+  };
+  const credit = async (cents: number, key: string) => {
+    const { data: charge } = await db.from("transactions").select("account_id").eq("plaid_transaction_id", `${userId}-flight`).single();
+    const { error } = await db.from("transactions").insert({
+      user_id: userId, account_id: charge!.account_id, plaid_transaction_id: `${userId}-credit-${cents}`, pending: false, date: "2026-12-18",
+      amount: (-cents / 100).toFixed(2), name: "CREDIT", merchant_name: "Skyward Air", merchant_key: key, pfc_primary: "TRAVEL", pfc_confidence: "HIGH",
+    });
+    if (error) throw error;
+  };
+  const refundRows = async () => {
+    const { data, error } = await db.from("alerts").select("dedupe_key, dismissed_at, pushed_at").eq("user_id", userId).eq("type", "refund_overdue").order("dedupe_key");
+    if (error) throw error;
+    return data;
+  };
+
+  it("nudges once when the date passes with nothing back, linking to the charge", async () => {
+    const { sent, send } = fakeSend();
+    await expectBy("flight", "2026-12-18");
+    await run(send);
+    expect(await refundRows()).toEqual([]);
+
+    await expectBy("flight", "2026-12-17");
+    await run(send);
+    await run(send);
+    expect((await refundRows()).map((a) => a.dedupe_key)).toEqual([`${userId}-flight:2026-12-17`]);
+    expect(sent.filter((p) => p.kind === "refund_overdue")).toEqual([
+      expect.objectContaining({ title: "No refund from Skyward Air yet", url: `/activity?tx=${userId}-flight` }),
+    ]);
+  });
+
+  it("clears the nudge when the refund arrives, before a held push goes out", async () => {
+    const { sent, send } = fakeSend();
+    await expectBy("flight", "2026-12-17");
+    await run(send, LATE_NY); // recorded, held by quiet hours
+    expect(await refundRows()).toEqual([expect.objectContaining({ dismissed_at: null, pushed_at: null })]);
+    await credit(31_000, "skyward air");
+    await run(send, MORNING_NY);
+    expect((await refundRows())[0].dismissed_at).not.toBeNull();
+    expect(sent.filter((p) => p.kind === "refund_overdue")).toEqual([]);
+  });
+
+  it("clears it when I stop waiting, and can nudge again about a later date", async () => {
+    const { send } = fakeSend();
+    await expectBy("flight", "2026-12-16");
+    await run(send);
+    await expectBy("flight", null);
+    await run(send);
+    expect((await refundRows())[0].dismissed_at).not.toBeNull();
+    await expectBy("flight", "2026-12-17");
+    await run(send);
+    expect((await refundRows()).map((a) => [a.dedupe_key.split(":")[1], a.dismissed_at === null])).toEqual([["2026-12-16", false], ["2026-12-17", true]]);
+  });
+});
+
 describe("runNotifications", () => {
   // NOON_NY is Dec 18: last night's snapshot is dated Dec 17.
   it("records a missed snapshot once when the newest row is older than yesterday (M5)", async () => {

@@ -78,4 +78,22 @@ describe("getActivityPage", () => {
     const noted = await getActivityPage(db, userId, filter({ flags: "note", q: "roommate" }), null, now);
     expect(noted.days.flatMap((d) => d.rows.map((r) => r.merchant))).toEqual(["Chipotle"]);
   });
+
+  it("says where a refund stands on its row, and filters to the ones still out", async () => {
+    const set = (id: string, by: string | null) => db.from("transactions").update({ refund_expected_by: by }).eq("plaid_transaction_id", `${userId}-${id}`);
+    // Headphones came back in the scenario; the flight hasn't. The old charge is outside every other window.
+    const { data: flight } = await db.from("transactions").select("account_id").eq("plaid_transaction_id", `${userId}-flight`).single();
+    await db.from("transactions").insert({ user_id: userId, account_id: flight!.account_id, plaid_transaction_id: `${userId}-old`, pending: false, date: "2026-03-01", amount: "80.00", name: "OLD ORDER", merchant_key: "old order" });
+    try {
+      await Promise.all([set("headphones", "2026-12-01"), set("flight", "2026-12-30"), set("old", "2026-12-01")]);
+      const all = await getActivityPage(db, userId, filter({ flags: "refund" }), null, now);
+      expect(all.days.flatMap((d) => d.rows.map((r) => [r.merchant, r.refund]))).toEqual([["Skyward Air", "Refund by Dec 30"], ["OLD ORDER", "Refund late"]]);
+      const amazon = await getActivityPage(db, userId, filter({ merchant: "amazon" }), null, now);
+      expect(amazon.days.flatMap((d) => d.rows.map((r) => [r.inflow, r.refund]))).toEqual([[true, null], [false, "Refunded"]]);
+    } finally {
+      await Promise.all([set("headphones", null), set("flight", null)]);
+      await db.from("transactions").delete().eq("plaid_transaction_id", `${userId}-old`);
+    }
+    expect((await getActivityPage(db, userId, filter({ flags: "refund" }), null, now)).days).toEqual([]);
+  });
 });

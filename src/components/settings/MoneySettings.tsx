@@ -158,6 +158,7 @@ const ALERT_LABELS: [string, string][] = [
   ["price_increase", "Subscription price went up"],
   ["large_charge", "Large charge"],
   ["possible_duplicate", "Possible duplicate charge"],
+  ["refund_overdue", "A refund I’m expecting is late"],
   ["connection_broken", "A bank needs reconnecting"],
   ["consent_expiring", "A bank’s access ends in a week"],
   ["snapshot_missed", "The daily balance snapshot missed a day"],

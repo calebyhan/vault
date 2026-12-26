@@ -10,14 +10,16 @@ import {
   setCategory,
   setCountsAs,
   setNote,
+  setRefundExpected,
   similarTo,
   type TxDetail,
 } from "@/app/(tabs)/activity/actions";
-import { categoryLabel, PFC_PRIMARIES } from "@/lib/activity/categories";
+import { categoryLabel, PFC_PRIMARIES, TRANSFER_CATEGORIES } from "@/lib/activity/categories";
+import { REFUND_WAITS, refundLine } from "@/lib/activity/refund-text";
 import type { TxKind } from "@/lib/finance/classify";
 import { filterHref, merchantHref, parseActivityParams } from "@/lib/activity/params";
 import { formatCents } from "@/lib/finance/money";
-import { weekdayDate } from "@/lib/format/date-key";
+import { shortDate, weekdayDate } from "@/lib/format/date-key";
 import type { Toast } from "./UndoToast";
 
 const button = "inline-flex min-h-11 items-center justify-center rounded-[10px] border border-button-edge bg-raised px-4 text-secondary font-medium disabled:opacity-60";
@@ -50,6 +52,55 @@ function CountsAs({ outflow, countsNow, onChange }: { outflow: boolean; countsNo
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/** Reports a save and offers its Undo (see `settle` in TransactionSheet). */
+type Settle = (ok: boolean, failure: string, success: string, revert: () => Promise<{ ok: boolean }>) => Promise<void>;
+
+/** Whether I'm expecting money back, by when, and where that stands. */
+function RefundControl({ tx, busy, whileBusy, settle }: { tx: TxDetail; busy: boolean; whileBusy: <T>(run: () => Promise<T>) => Promise<T>; settle: Settle }) {
+  const { id, refund } = tx;
+  // Money moved or paid to a card doesn't get refunded.
+  if (tx.amountCents <= 0 || (!refund && TRANSFER_CATEGORIES.has(tx.category ?? ""))) return null;
+
+  async function onChange(days: 7 | 14 | 30 | null) {
+    const before = refund?.expectedBy ?? null;
+    const { ok } = await whileBusy(() => setRefundExpected(id, days === null ? { by: null } : { days }));
+    const success = days === null ? "Not waiting for a refund." : "Refund expected.";
+    await settle(ok, "Couldn’t save that. Try again.", success, () => setRefundExpected(id, { by: before }));
+  }
+
+  return (
+    <div className="mt-4">
+      <label htmlFor="tx-refund" className="text-body">
+        Refund
+      </label>
+      <select
+        id="tx-refund"
+        value={refund ? "by" : ""}
+        disabled={busy}
+        onChange={(e) => onChange(e.target.value === "" ? null : (Number(e.target.value) as 7 | 14 | 30))}
+        aria-describedby="tx-refund-status"
+        className="mt-1 min-h-11 w-full rounded-[10px] border border-button-edge bg-raised px-3 text-body"
+      >
+        <option value="">Not expecting one</option>
+        {refund && <option value="by">Expected by {shortDate(refund.expectedBy)}</option>}
+        {REFUND_WAITS.map((w) => (
+          <option key={w.days} value={w.days}>
+            {w.label}
+          </option>
+        ))}
+      </select>
+      <p id="tx-refund-status" className="text-secondary text-ink-soft">
+        {refund ? refundLine(refund) : ""}
+      </p>
+      {refund?.maybe && (
+        <button type="button" className={`${button} mt-2`} disabled={busy} onClick={() => onChange(null)}>
+          That was the refund
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -358,6 +409,8 @@ export function TransactionSheet({
           </div>
 
           <CountsAs outflow={outflow} countsNow={countsNow} onChange={(value) => countsAs(countsField, value)} />
+
+          <RefundControl tx={tx} busy={busy} whileBusy={whileBusy} settle={settle} />
 
           <TxFooter tx={tx} onLeave={close} />
         </div>

@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { addMonths, monthEnd, monthOf } from "@/lib/months";
 import { addDateKeyDays, safeTimeZone, zonedDateKey } from "@/lib/time-zone";
 import { buildMerchant, buildSpending, trendWindow, type MerchantView, type SpendingView } from "@/lib/views/spending";
-import { loadAccounts } from "./activity";
 import { fetchAll, toTx, TX_COLUMNS } from "./finance";
+import { loadAccounts } from "./live-accounts";
 
 // Spending tab data (plan: Spending), read with the user's own client (RLS). Rows are summed in
 // TypeScript, not SQL: what counts as spending is lib/finance's shared rule, and own-transfer

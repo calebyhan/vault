@@ -101,9 +101,15 @@ export function ActivityList({
                     <span className="block text-body">
                       <Amount cents={row.amountCents} sign={row.inflow ? "always" : undefined} />
                       {row.inflow && <span className="sr-only"> in</span>}
-                      {row.pending && <span className="sr-only">,</span>}
+                      {(row.pending || row.refund) && <span className="sr-only">,</span>}
                     </span>
-                    {row.pending && <span className="block text-secondary text-ink-soft">Pending</span>}
+                    {row.pending && (
+                      <span className="block text-secondary text-ink-soft">
+                        Pending
+                        {row.refund && <span className="sr-only">,</span>}
+                      </span>
+                    )}
+                    {row.refund && <span className="block text-secondary text-ink-soft">{row.refund}</span>}
                   </span>
                 </button>
               </li>

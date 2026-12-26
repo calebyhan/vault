@@ -431,6 +431,7 @@ The notifications cron job runs every 15 minutes. Each alert type has a `dedupe_
 | Price increase | A recurring stream’s newest charge is higher than the previous one | stream + date |
 | Large charge | `isSpending` and over 3× the median for its category, or over a fixed amount (default $250) | transaction id |
 | Possible duplicate | Same merchant and amount within 48 hours | both transaction ids |
+| Refund overdue (M7) | A charge I marked “refund expected” has passed its date with no matching credit | transaction id and date |
 | Connection broken | Item status changes to `needs_repair` | item + error code |
 
 Quiet hours (default 10pm–8am) delay all alerts except connection broken.
@@ -581,7 +582,7 @@ Wed, Dec 16                              $61.15
   - account (multi-select)
   - effective category (multi-select)
   - date: this month, last month, last 90 days, or a custom range
-  - flags: Pending, Has a note, AI-categorized
+  - flags: Pending, Has a note, AI-categorized, Refund expected
 - **Filters live in the URL** (`?account=…&cat=…&from=…`). The back button works, and Home deep-links straight into a filtered view, e.g. a category in the recap’s numbers table.
 - **When a filter is active**, a summary line above the list shows that filter’s total spent and how many transactions match.
 
@@ -605,6 +606,7 @@ Bank description   DOORDASH*CHIPOTLE SAN FRAN
 - **Category** opens a picker of the PFC primaries with plain names (“Food and drink”, not `FOOD_AND_DRINK`). Under the current category it says where it came from: “From bank data”, “Guessed by AI”, “Your rule” or “Changed by you”.
 - **After a category change**, vault asks once: “Use Food and drink for every DoorDash charge?” with **Just this one** / **All DoorDash**. “All” writes `merchant_rules`, and past rows update through `v_transactions`. If v1’s Jaro-Winkler matcher finds similar merchant keys (“DOORDASH*CHIPOTLE”, “DD DOORDASH”), it adds “Also 3 similar merchants” with a checklist. That’s where the carried-over matcher earns its keep.
 - **Counts as spending / not spending** is a new `spending_override`, mirroring `income_override`. It covers charges that will be paid back, like a group dinner I covered or a reimbursed expense. `isSpending` honors it before any category rule.
+- **Refund** says whether I’m expecting money back, and by when: within a week, 2 weeks or 30 days. Not offered on transfers and card payments. See Refund tracker (M7).
 - **Edits save immediately** with an Undo toast (“Category changed. Undo”). No Save button.
 - **See all {merchant} charges** opens Activity filtered to that merchant: a cheap stand-in for the merchant pages deferred to v2.1.
 - **Accessibility:** each row is a real `<button>` with a full label, e.g. “DoorDash, $23.40, Food and drink, Amex Gold 1004, pending”.
@@ -1241,6 +1243,14 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 - **Found on the way:** the net worth change counted one account twice when the snapshot 30 days back was also the first one ever, which would have shown for a day around Jan 17. Fixed, with a regression test.
 - **An old duplicate alert** recorded before this links by posted dates, so it can miss a charge that posted later than it was made. New ones use `spent_on`.
 
+**M7: Refund tracker (built Dec 25, 2026).** Mark a charge as “refund expected” in its sheet, and get one nudge if nothing arrives.
+- **Only the date is stored** (`transactions.refund_expected_by`). Whether the money came is worked out from the transactions (`lib/finance/refunds`), so there’s no status to keep in step.
+- **Only a sure match settles it:** the same merchant and the same amount, on or after the charge. One credit settles one charge, the oldest first.
+- **Anything less is a question.** A different amount from that merchant (part of an order, or another order), or the same amount under another name, shows as “$20.00 came from Amazon Dec 14. Was that it?” A small Amazon credit must not quietly close a $300 return.
+- **The nudge** (`refund_overdue`) fires the day after the date, once per charge and date, with its own push switch. It clears itself when the refund arrives, when I stop waiting, or when I give it longer. The tick clears before it delivers, so a nudge held overnight isn’t pushed after the money came.
+- **Spending totals don’t change.** The charge counts until the refund lands, and then nets off as refunds always have.
+- **Migration `008_refunds.sql` needs `supabase db push` before deploy.** It also replaces `apply_transactions_sync`, so a pending charge’s refund date carries over when it posts.
+
 ## Open questions and later ideas
 
 **Open questions**
@@ -1276,7 +1286,6 @@ M0 and M1 can be built and thrown away freely. From M2 on, every linked Item is 
 | Spending map | Leaflet map from `transactions.location`; reuse axis’s `LeafletMap` |
 | Fidelity view | Allocation, contributions vs growth, dividend calendar |
 | No-spend streaks | Calendar heatmap; reuse axis’s `CalendarStreak` |
-| Refund tracker | Mark a charge as “refund expected” and get a nudge if nothing arrives in N days |
 | Splits / IOUs | Mark a charge as shared and match the incoming Venmo payment |
 | Card optimizer | Per-card reward rules; flag purchases where another card earns more |
 | Vault Wrapped | Year-end story-style recap |

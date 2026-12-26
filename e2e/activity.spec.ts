@@ -112,4 +112,37 @@ test.describe("activity (the seeded scenario)", () => {
     await expect(page.getByRole("status").filter({ hasText: "That charge isn’t in Vault anymore." })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
+
+  test("expect a refund: the row says so, the filter finds it, and stopping puts it back", async ({ page }) => {
+    await page.goto("/activity?q=skyward");
+    await rows(page).first().click();
+    const sheet = page.getByRole("dialog", { name: "Skyward Air" });
+    await expect(sheet.getByLabel("Refund")).toHaveValue("");
+    await sheet.getByLabel("Refund").selectOption({ label: "Expected within 2 weeks" });
+    await expect(page.getByRole("status").filter({ hasText: "Refund expected." })).toBeVisible();
+    await expect(sheet.getByText("You’ll get a nudge if nothing arrives by then.")).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await sheet.getByRole("button", { name: "Close" }).click();
+
+    await page.goto("/activity?flags=refund");
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).first()).toContainText(/Refund by [A-Z][a-z]{2} \d/);
+
+    await rows(page).first().click();
+    await sheet.getByLabel("Refund").selectOption({ label: "Not expecting one" });
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(sheet.getByLabel("Refund")).toHaveValue("by");
+    await sheet.getByLabel("Refund").selectOption({ label: "Not expecting one" });
+    await expect(sheet.getByLabel("Refund")).toHaveValue("");
+  });
+
+  test("a refund that already came back settles at once", async ({ page }) => {
+    await page.goto("/activity?q=amazon");
+    await rows(page).filter({ hasNotText: "+" }).click();
+    const sheet = page.getByRole("dialog", { name: "Amazon" });
+    await sheet.getByLabel("Refund").selectOption({ label: "Expected within a week" });
+    await expect(sheet.getByText(/^\$25\.99 came back [A-Z][a-z]{2} \d+\.$/)).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(sheet.getByLabel("Refund")).toHaveValue("");
+  });
 });

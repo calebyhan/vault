@@ -1,13 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dateBounds, isFiltered, searchClause, type ActivityFilter } from "@/lib/activity/params";
 import { spendingGroupsOf, TRANSFER_CATEGORIES } from "@/lib/activity/categories";
+import { refundLabel } from "@/lib/activity/refund-text";
 import { groupDays, type ActivityDay } from "@/lib/activity/view";
 import { makeClassifier, type TxKind } from "@/lib/finance/classify";
 import { formatCents } from "@/lib/finance/money";
-import type { AccountType, FinAccount, FinTx } from "@/lib/finance/types";
+import type { FinTx } from "@/lib/finance/types";
 import { shortInstitution } from "@/lib/format/institution";
 import { addDateKeyDays, monthStartDateKey, safeTimeZone, zonedDateKey } from "@/lib/time-zone";
 import { fetchAll, toTx, TX_COLUMNS, type Row } from "./finance";
+import { loadAccounts } from "./live-accounts";
+import { loadRefunds } from "./refunds";
 
 // Activity (plan: Activity): every transaction, filtered by the URL, 50 rows a page. A page always
 // holds whole days, so each day's spending total is complete; the cursor is the last day shown.
@@ -27,35 +30,6 @@ export type ActivityPage = {
 function must<T>(what: string, result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(`activity: ${what} failed: ${result.error.message}`);
   return result.data as T;
-}
-
-/** Every account of a live connection, hidden ones included: hiding is about lists, not spending. */
-export async function loadAccounts(db: SupabaseClient, userId: string): Promise<FinAccount[]> {
-  const rows = must(
-    "accounts",
-    await db
-      .from("accounts")
-      .select("id, item_id, name, display_name, mask, type, subtype, hidden, is_spending_cash, plaid_items!inner(institution_name, status)")
-      .eq("user_id", userId)
-      .neq("plaid_items.status", "revoked")
-  ) as Row[];
-  return rows.map((r) => {
-    const item = r.plaid_items as { institution_name: string };
-    return {
-      id: String(r.id),
-      itemId: String(r.item_id),
-      institution: item.institution_name,
-      name: String(r.display_name ?? r.name ?? "Account"),
-      mask: (r.mask as string | null) ?? null,
-      type: (["depository", "credit", "loan", "investment"].includes(String(r.type)) ? r.type : "other") as AccountType,
-      subtype: (r.subtype as string | null) ?? null,
-      currentCents: null,
-      availableCents: null,
-      limitCents: null,
-      hidden: Boolean(r.hidden),
-      isSpendingCash: Boolean(r.is_spending_cash),
-    };
-  });
 }
 
 /** Transfer-like rows around a date range, so own-transfer matching sees both halves. */
@@ -93,6 +67,10 @@ export async function getActivityPage(
   const accountList = accounts.map((a) => ({ id: a.id, label: labels.get(a.id)! }));
   if (accountIds.length === 0) return { days: [], nextCursor: null, summary: null, accounts: accountList };
 
+  const refunds = await loadRefunds(db, userId, accounts, today);
+  const refundLabels = new Map([...refunds.statuses].map(([id, status]) => [id, refundLabel(status)]));
+  const waiting = [...refunds.statuses].filter(([, status]) => status.state !== "arrived").map(([id]) => id);
+
   const bounds = dateBounds(filter, today);
   const search = searchClause(filter.q);
   const filtered = (columns: string) => {
@@ -103,6 +81,7 @@ export async function getActivityPage(
     if (filter.pending) q = q.eq("pending", true);
     if (filter.note) q = q.not("note", "is", null);
     if (filter.ai) q = q.eq("category_source", "ai");
+    if (filter.refund) q = q.in("id", waiting);
     if (filter.merchant) q = q.eq("merchant_key", filter.merchant);
     if (search) q = q.or(search);
     return q;
@@ -154,7 +133,7 @@ export async function getActivityPage(
       : { text: `${MONTHS[Number(today.slice(5, 7)) - 1]}: ${money} spent, ${counted.length} transaction${counted.length === 1 ? "" : "s"}` };
   }
 
-  return { days: groupDays(shown(pageTxs), classifier, labels), nextCursor, summary, accounts: accountList };
+  return { days: groupDays(shown(pageTxs), classifier, labels, refundLabels), nextCursor, summary, accounts: accountList };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -12,7 +12,7 @@ const COLUMNS = {
   transactions: [
     "id", "account_id", "plaid_transaction_id", "pending_transaction_id", "pending", "date", "authorized_date", "amount", "merchant_name", "name",
     "merchant_key", "pfc_primary", "pfc_detailed", "pfc_confidence", "category_override", "effective_category", "category_source", "note",
-    "income_override", "spending_override", "source", "created_at",
+    "income_override", "spending_override", "refund_expected_by", "source", "created_at",
   ],
   balance_snapshots: ["account_id", "snapshot_date", "current_balance", "available_balance"],
   liabilities: ["account_id", "last_statement_balance", "last_statement_issue_date", "minimum_payment_amount", "next_payment_due_date", "last_payment_amount", "last_payment_date", "is_overdue", "aprs", "updated_at"],
@@ -28,7 +28,7 @@ const COLUMNS = {
   ai_recaps: ["week_start", "status", "body", "source", "model", "prompt_version", "facts", "regenerations", "created_at"],
   settings: ["safe_to_spend_buffer", "next_income_date", "bills_horizon_days", "large_charge_amount", "large_charge_median_multiple", "utilization_alert_pct", "quiet_hours_start", "quiet_hours_end", "time_zone"],
   notification_preferences: [
-    "enabled", "statement_due_enabled", "high_utilization_enabled", "price_increase_enabled", "large_charge_enabled", "possible_duplicate_enabled",
+    "enabled", "statement_due_enabled", "high_utilization_enabled", "price_increase_enabled", "large_charge_enabled", "possible_duplicate_enabled", "refund_overdue_enabled",
     "connection_broken_enabled", "consent_expiring_enabled", "snapshot_missed_enabled", "weekly_recap_enabled", "timezone", "created_at", "updated_at",
   ],
   merchant_ai_categories: ["merchant_key", "category", "model", "created_at"],

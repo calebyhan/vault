@@ -79,7 +79,7 @@ export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; 
 
   const accountSummary = accountSummaryOf(filter, accounts);
   const categorySummary = categorySummaryOf(filter);
-  const flagCount = [filter.pending, filter.note, filter.ai].filter(Boolean).length;
+  const flagCount = [filter.pending, filter.note, filter.ai, filter.refund].filter(Boolean).length;
 
   return (
     <search aria-label="Search and filter transactions" className="mt-6 block">
@@ -126,9 +126,10 @@ export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; 
             { value: "pending", label: "Pending" },
             { value: "note", label: "Has a note" },
             { value: "ai", label: "AI-categorized" },
+            { value: "refund", label: "Refund expected" },
           ]}
-          selected={[filter.pending && "pending", filter.note && "note", filter.ai && "ai"].filter((v): v is string => Boolean(v))}
-          onChange={(values) => go({ pending: values.includes("pending"), note: values.includes("note"), ai: values.includes("ai") })}
+          selected={[filter.pending && "pending", filter.note && "note", filter.ai && "ai", filter.refund && "refund"].filter((v): v is string => Boolean(v))}
+          onChange={(values) => go({ pending: values.includes("pending"), note: values.includes("note"), ai: values.includes("ai"), refund: values.includes("refund") })}
         />
         <button
           type="button"

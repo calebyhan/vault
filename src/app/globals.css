@@ -90,8 +90,10 @@ dialog {
   color: inherit;
 }
 
-/* Tailwind's own placeholder grey is one fixed color, too pale on paper. */
-::placeholder {
+/* Tailwind's own placeholder grey is one fixed color, too pale on paper. Its rule names the elements,
+   so this has to as well or it loses on specificity. */
+input::placeholder,
+textarea::placeholder {
   color: rgb(var(--ink-soft));
 }
 
