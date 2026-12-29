@@ -64,7 +64,7 @@ export function MonthBars({ label, months, groups, linkMonths = false, month }: 
       )}
       <p className="text-body">{readout}</p>
       <div className="mt-4 pl-12">
-        <div {...plot} className="chart-plot relative h-44">
+        <div {...plot} className="chart-plot relative h-44 wide:h-64">
           <Gridlines ticks={ticks.map((t) => ({ label: axisMoney(t, high), top: top(t) }))} />
           <div aria-hidden="true" className="absolute inset-0 flex">
             {months.map((m, i) => (

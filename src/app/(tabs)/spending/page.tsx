@@ -105,14 +105,37 @@ export default async function SpendingPage({ searchParams }: { searchParams: Sea
   const view = user ? await getSpendingView(supabase, user.id, asked, new Date()) : null;
   if (!view) return <TabPage title="Spending" intro="Where your money goes shows up here once a bank is linked and synced." />;
 
+  const merchants = view.merchants.length > 0 && (
+    <section aria-labelledby="merchants-title" className="mt-10 border-t border-rule pt-6">
+      <h2 id="merchants-title" className="text-section font-semibold">
+        Top merchants
+      </h2>
+      <Merchants rows={view.merchants} />
+    </section>
+  );
+  const trend = view.trend && (
+    <section aria-labelledby="trend-title" className="mt-10 border-t border-rule pt-6">
+      <h2 id="trend-title" className="text-section font-semibold">
+        Month by month
+      </h2>
+      <div className="mt-3">
+        <MonthBars key={view.month} label="Spending month by month" months={view.trend.months} groups={view.trend.groups} month={view.month} linkMonths />
+      </div>
+    </section>
+  );
+
   return (
     <TabPage title="Spending">
       <MonthHeader view={view} />
 
       {view.categories.length === 0 ? (
-        <p className="mt-8 text-body text-ink-soft">Nothing spent this month.</p>
-      ) : (
         <>
+          <p className="mt-8 text-body text-ink-soft">Nothing spent this month.</p>
+          {merchants}
+          {trend}
+        </>
+      ) : (
+        <div className="page-columns">
           <section aria-labelledby="pace-title" className="mt-10 border-t border-rule pt-6">
             <h2 id="pace-title" className="text-section font-semibold">
               Day by day
@@ -122,36 +145,21 @@ export default async function SpendingPage({ searchParams }: { searchParams: Sea
             </div>
           </section>
 
-          <section aria-labelledby="categories-title" className="mt-10 border-t border-rule pt-6">
-            <h2 id="categories-title" className="text-section font-semibold">
-              Categories
-            </h2>
-            <Categories rows={view.categories} />
-            <Link href={view.activityHref} className={LINK}>
-              See every transaction
-            </Link>
-          </section>
-        </>
-      )}
-
-      {view.merchants.length > 0 && (
-        <section aria-labelledby="merchants-title" className="mt-10 border-t border-rule pt-6">
-          <h2 id="merchants-title" className="text-section font-semibold">
-            Top merchants
-          </h2>
-          <Merchants rows={view.merchants} />
-        </section>
-      )}
-
-      {view.trend && (
-        <section aria-labelledby="trend-title" className="mt-10 border-t border-rule pt-6">
-          <h2 id="trend-title" className="text-section font-semibold">
-            Month by month
-          </h2>
-          <div className="mt-3">
-            <MonthBars key={view.month} label="Spending month by month" months={view.trend.months} groups={view.trend.groups} month={view.month} linkMonths />
+          <div className="page-side">
+            <section aria-labelledby="categories-title" className="mt-10 border-t border-rule pt-6">
+              <h2 id="categories-title" className="text-section font-semibold">
+                Categories
+              </h2>
+              <Categories rows={view.categories} />
+              <Link href={view.activityHref} className={LINK}>
+                See every transaction
+              </Link>
+            </section>
+            {merchants}
           </div>
-        </section>
+
+          {trend}
+        </div>
       )}
     </TabPage>
   );

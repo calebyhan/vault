@@ -9,6 +9,10 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      screens: {
+        // Where a page fits two columns beside the sidebar (Visual design: Desktop). globals.css uses it too.
+        wide: "1120px",
+      },
       colors: {
         ground: "rgb(var(--ground) / <alpha-value>)",
         raised: "rgb(var(--raised) / <alpha-value>)",

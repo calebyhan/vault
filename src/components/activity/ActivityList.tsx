@@ -71,8 +71,9 @@ export function ActivityList({
         </div>
       )}
       {all.map((day) => (
-        <section key={day.date} aria-labelledby={`day-${day.date}`} className="mt-6">
-          <div className="flex items-baseline justify-between gap-4 border-b border-rule pb-1">
+        // Wide: the date and its total move to a gutter, and each transaction is one line of the ledger.
+        <section key={day.date} aria-labelledby={`day-${day.date}`} className="mt-6 wide:grid wide:grid-cols-[7rem_minmax(0,1fr)] wide:gap-x-6 wide:border-t wide:border-rule wide:pt-1">
+          <div className="flex items-baseline justify-between gap-4 border-b border-rule pb-1 wide:block wide:border-b-0 wide:py-2.5">
             <h2 id={`day-${day.date}`} className="text-secondary font-semibold">
               {day.heading}
             </h2>
@@ -85,9 +86,9 @@ export function ActivityList({
                 <button
                   type="button"
                   onClick={() => setOpen({ id: row.id, kind: row.kind })}
-                  className={`flex min-h-11 w-full items-baseline justify-between gap-4 py-2 text-left ${row.muted || row.pending ? "text-ink-soft" : ""}`}
+                  className={`flex min-h-11 w-full items-baseline justify-between gap-4 py-2 text-left wide:py-2.5 ${row.muted || row.pending ? "text-ink-soft" : ""}`}
                 >
-                  <span className="min-w-0">
+                  <span className="min-w-0 wide:grid wide:flex-1 wide:grid-cols-[2fr_3fr] wide:items-baseline wide:gap-x-6">
                     <span className="text-condensed block truncate text-body">
                       {row.merchant}
                       <span className="sr-only">,</span>
@@ -97,8 +98,8 @@ export function ActivityList({
                       <span className="sr-only">,</span>
                     </span>
                   </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-body">
+                  <span className="shrink-0 text-right wide:flex wide:w-52 wide:flex-row-reverse wide:items-baseline wide:gap-x-4">
+                    <span className="block text-body wide:min-w-20">
                       <Amount cents={row.amountCents} sign={row.inflow ? "always" : undefined} />
                       {row.inflow && <span className="sr-only"> in</span>}
                       {(row.pending || row.refund) && <span className="sr-only">,</span>}

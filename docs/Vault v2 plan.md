@@ -811,6 +811,20 @@ Every text color was checked against `ground` and `raised` and meets WCAG AA (4.
 
 - **No card stack.** Home sections sit directly on `ground`, left-aligned, separated by space and one hairline between groups. Only things that float (the breakdown sheet, transaction detail, the recap’s numbers table) are raised surfaces with a radius. That way radius means “this sits on top.”
 - Activity reads like a ledger: a date gutter on the left, merchant in the middle, amount right-aligned on the decimal.
+- **Desktop (built Dec 25, 2026).** From 1120 px (`wide` in `tailwind.config.ts`) a page fills the window beside the sidebar, up to 88rem, then centers. Below that it’s the phone’s one column.
+  - **Two columns, in the phone’s reading order** (`.page-columns` and `.page-side` in `globals.css`), so nothing is reordered for a screen reader or the Tab key beyond which column comes first.
+
+    | Page | Across the top | Left | Right |
+    | --- | --- | --- | --- |
+    | Home | Status, safe to spend and the runway strip | Needs attention, coming up | Pace, recap |
+    | Spending | Month and total | Day by day, month by month | Categories, merchants |
+    | Merchant | Name | Total and facts | Month by month |
+    | Recurring | | Subscriptions and bills | Income |
+    | Accounts | | Net worth, connections | Banners, institutions |
+    | Settings | | Safe to spend and alerts | Notifications, data, account |
+
+  - **Activity is one wide ledger instead:** search and filters in one row, dates and day totals in the gutter, and each transaction on one line.
+  - Loading placeholders use the same columns. `e2e/desktop.spec.ts` checks the layout at 1000, 1120, 1440 and 2560 px.
 - No glass, blur or gradient washes. Axis’s `backdrop-filter` surfaces are left behind, which is also cheaper on the phone.
 
 ### Motion

@@ -71,59 +71,63 @@ export default async function SettingsPage() {
 
   return (
     <TabPage title="Settings" back={{ href: "/accounts", label: "Accounts", phoneOnly: true }}>
-      {loaded && (
-        <section aria-labelledby="money-heading" className="mt-10 border-t border-rule pt-7">
-          <h2 id="money-heading" className="text-section font-semibold">
-            Safe to spend and alerts
-          </h2>
-          {loaded.cashAccounts.length > 0 && <SpendingCashToggles accounts={loaded.cashAccounts} />}
-          <SettingsForm values={loaded.values} timeZones={Intl.supportedValuesOf("timeZone")} />
-        </section>
-      )}
-
-      <section aria-labelledby="notifications-heading" className="mt-10 border-t border-rule pt-7">
-        <h2 id="notifications-heading" className="text-section font-semibold">
-          Notifications
-        </h2>
-        <PushSettings initialEnabled={loaded?.pushEnabled ?? false} initialDeviceCount={loaded?.deviceCount ?? 0} />
+      <div className="page-columns">
         {loaded && (
-          <>
-            <AlertTypeToggles initial={loaded.alertTypes} />
-            {!alertPushesEnabled() && (
-              <p className="mt-3 max-w-prose text-secondary text-ink-soft">
-                For now alerts appear on Home only. Pushing them starts once the bank data has been checked (Gate B). Reconnect alerts already push.
-              </p>
-            )}
-          </>
+          <section aria-labelledby="money-heading" className="mt-10 border-t border-rule pt-7">
+            <h2 id="money-heading" className="text-section font-semibold">
+              Safe to spend and alerts
+            </h2>
+            {loaded.cashAccounts.length > 0 && <SpendingCashToggles accounts={loaded.cashAccounts} />}
+            <SettingsForm values={loaded.values} timeZones={Intl.supportedValuesOf("timeZone")} />
+          </section>
         )}
-      </section>
 
-      {loaded && (
-        <section aria-labelledby="export-heading" className="mt-10 border-t border-rule pt-7">
-          <h2 id="export-heading" className="text-section font-semibold">
-            Your data
-          </h2>
-          <p className="mt-2 max-w-prose text-secondary text-ink-soft">
-            A copy of everything Vault keeps about your money. Bank sign-in tokens are never included.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <a href="/api/export?format=json" download className={EXPORT_LINK}>
-              Download everything (JSON)
-            </a>
-            <a href="/api/export?format=csv" download className={EXPORT_LINK}>
-              Download transactions (CSV)
-            </a>
-          </div>
-        </section>
-      )}
+        <div className="page-side">
+          <section aria-labelledby="notifications-heading" className="mt-10 border-t border-rule pt-7">
+            <h2 id="notifications-heading" className="text-section font-semibold">
+              Notifications
+            </h2>
+            <PushSettings initialEnabled={loaded?.pushEnabled ?? false} initialDeviceCount={loaded?.deviceCount ?? 0} />
+            {loaded && (
+              <>
+                <AlertTypeToggles initial={loaded.alertTypes} />
+                {!alertPushesEnabled() && (
+                  <p className="mt-3 max-w-prose text-secondary text-ink-soft">
+                    For now alerts appear on Home only. Pushing them starts once the bank data has been checked (Gate B). Reconnect alerts already push.
+                  </p>
+                )}
+              </>
+            )}
+          </section>
 
-      <section aria-labelledby="account-heading" className="mt-10 border-t border-rule pt-7">
-        <h2 id="account-heading" className="text-section font-semibold">
-          Account
-        </h2>
-        {user?.email && <p className="mt-2 text-secondary text-ink-soft">Signed in as {user.email}</p>}
-        <SignOutButton />
-      </section>
+          {loaded && (
+            <section aria-labelledby="export-heading" className="mt-10 border-t border-rule pt-7">
+              <h2 id="export-heading" className="text-section font-semibold">
+                Your data
+              </h2>
+              <p className="mt-2 max-w-prose text-secondary text-ink-soft">
+                A copy of everything Vault keeps about your money. Bank sign-in tokens are never included.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <a href="/api/export?format=json" download className={EXPORT_LINK}>
+                  Download everything (JSON)
+                </a>
+                <a href="/api/export?format=csv" download className={EXPORT_LINK}>
+                  Download transactions (CSV)
+                </a>
+              </div>
+            </section>
+          )}
+
+          <section aria-labelledby="account-heading" className="mt-10 border-t border-rule pt-7">
+            <h2 id="account-heading" className="text-section font-semibold">
+              Account
+            </h2>
+            {user?.email && <p className="mt-2 text-secondary text-ink-soft">Signed in as {user.email}</p>}
+            <SignOutButton />
+          </section>
+        </div>
+      </div>
     </TabPage>
   );
 }

@@ -19,7 +19,7 @@ export function LineChart({ label, valueName, data }: { label: string; valueName
     <div>
       <p className="text-body">{point.readout}</p>
       <div className="mt-4 pl-12">
-        <div {...plot} className="chart-plot relative h-44">
+        <div {...plot} className="chart-plot relative h-44 wide:h-64">
           <Gridlines ticks={data.ticks.map((t) => ({ label: axisMoney(t, high), top: plotY(t, low, high) }))} />
           <span aria-hidden="true" className="absolute bottom-0 top-0 w-px bg-button-edge" style={{ left: `${point.x * 100}%` }} />
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible" fill="none" strokeLinecap="round" strokeLinejoin="round">

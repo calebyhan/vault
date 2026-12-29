@@ -82,7 +82,7 @@ export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; 
   const flagCount = [filter.pending, filter.note, filter.ai, filter.refund].filter(Boolean).length;
 
   return (
-    <search aria-label="Search and filter transactions" className="mt-6 block">
+    <search aria-label="Search and filter transactions" className="mt-6 block wide:flex wide:flex-wrap wide:items-center wide:gap-3">
       <label htmlFor="activity-search" className="sr-only">
         Search merchants, notes and amounts
       </label>
@@ -92,9 +92,9 @@ export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; 
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search merchants, notes, amounts"
-        className="min-h-11 w-full rounded-[10px] border border-button-edge bg-raised px-3 text-body"
+        className="min-h-11 w-full rounded-[10px] border border-button-edge bg-raised px-3 text-body wide:w-auto wide:min-w-72 wide:flex-1"
       />
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2 wide:mt-0">
         <MultiSelect
           label="Accounts"
           summary={accountSummary}
@@ -146,7 +146,7 @@ export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; 
         )}
       </div>
       {filter.range === "custom" && (
-        <div className="mt-3 flex flex-wrap gap-3">
+        <div className="mt-3 flex flex-wrap gap-3 wide:mt-0 wide:basis-full">
           <label className="text-secondary">
             From
             <input type="date" defaultValue={filter.from ?? ""} onChange={(e) => go({ from: e.target.value || null })} className={`${control} ml-2`} />
@@ -158,7 +158,7 @@ export function ActivityFilters({ filter, accounts }: { filter: ActivityFilter; 
         </div>
       )}
       {filter.merchant && (
-        <p className="mt-3 text-secondary text-ink-soft">
+        <p className="mt-3 text-secondary text-ink-soft wide:mt-0 wide:basis-full">
           Showing one merchant.{" "}
           <Link href={filterHref(filter, { merchant: null })} className="font-medium text-intaglio underline underline-offset-4">
             Show all merchants
