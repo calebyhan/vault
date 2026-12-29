@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import "./globals.css";
 import { monaSans } from "./fonts";
 import { OfflineBanner } from "@/components/pwa/OfflineBanner";
@@ -33,7 +34,10 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Render every page per request, /login included: a page built ahead of time can't carry the
+  // Content-Security-Policy's nonce, and the browser would refuse its scripts.
+  await connection();
   return (
     <html lang="en" className={monaSans.variable}>
       <body className="bg-ground font-sans text-ink antialiased">

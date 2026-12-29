@@ -129,6 +129,9 @@ test("link, refuse a duplicate, reset_login → needs repair → Reconnect in up
   expect(await gingham()).toHaveLength(1);
   expect(await itemCount()).toBe(5);
 
+  // The sync status line says the same words, so look in the banner.
+  const broken = page.getByRole("region", { name: "Connection health" }).getByText(`${INSTITUTION} needs reconnecting.`);
+
   // 3. reset_login on the stored (decrypted) token, then Sync now finds the broken login.
   const key = Buffer.from(process.env.TOKEN_ENCRYPTION_KEY ?? "", "base64");
   const accessToken = decryptToken(sealed, key, item.plaid_item_id);
@@ -136,7 +139,7 @@ test("link, refuse a duplicate, reset_login → needs repair → Reconnect in up
   await client.sandbox.resetItemLogin({ access_token: accessToken });
   await page.reload();
   await page.getByRole("button", { name: "Sync now" }).click();
-  await expect(page.getByText(`${INSTITUTION} needs reconnecting.`)).toBeVisible({ timeout: 60_000 });
+  await expect(broken).toBeVisible({ timeout: 60_000 });
   expect((await gingham())[0]).toMatchObject({ status: "needs_repair", error_code: "ITEM_LOGIN_REQUIRED" });
   const { data: alerts } = await admin()
     .from("alerts")
@@ -147,10 +150,10 @@ test("link, refuse a duplicate, reset_login → needs repair → Reconnect in up
 
   // 4. Reconnect in update mode fixes it without a new Item or slot.
   const repairedAt = Date.now();
-  const banner = page.getByText(`${INSTITUTION} needs reconnecting.`).locator("..");
+  const banner = broken.locator("..");
   await banner.getByRole("button", { name: "Reconnect" }).click();
   await completeLink(page);
-  await expect(page.getByText(`${INSTITUTION} needs reconnecting.`)).toBeHidden({ timeout: 30_000 });
+  await expect(broken).toBeHidden({ timeout: 30_000 });
   expect((await gingham())[0]).toMatchObject({ id: item.id, status: "ok", error_code: null });
   expect(await itemCount()).toBe(5);
   await expect(page.getByText("5 of 10 connections used, 2 held in reserve")).toBeVisible();

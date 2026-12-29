@@ -1,7 +1,8 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { decideAccess, isPublicPath } from "@/lib/auth/access";
-import { getAllowedUserId, getSupabasePublishableKey, getSupabaseUrl, isProductionRuntime } from "@/lib/env";
+import { getAllowedUserId, getPlaidLinkHost, getSupabasePublishableKey, getSupabaseUrl, isProductionRuntime } from "@/lib/env";
+import { contentSecurityPolicy } from "@/lib/security/csp";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -12,7 +13,23 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
-  let supabaseResponse = NextResponse.next({ request });
+  // Next reads the nonce from the request's policy and puts it on its own scripts; the browser
+  // enforces the response's.
+  const csp = contentSecurityPolicy({
+    nonce: btoa(crypto.randomUUID()),
+    supabaseUrl: getSupabaseUrl(),
+    plaidHost: getPlaidLinkHost(),
+    isDev: !isProductionRuntime(),
+  });
+  const proceed = () => {
+    const headers = new Headers(request.headers);
+    headers.set("content-security-policy", csp);
+    const response = NextResponse.next({ request: { headers } });
+    response.headers.set("content-security-policy", csp);
+    return response;
+  };
+
+  let supabaseResponse = proceed();
 
   const supabase = createServerClient(getSupabaseUrl(), getSupabasePublishableKey(), {
     cookies: {
@@ -21,7 +38,7 @@ export async function proxy(request: NextRequest) {
       },
       setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        supabaseResponse = NextResponse.next({ request });
+        supabaseResponse = proceed();
         cookiesToSet.forEach(({ name, value, options }) => supabaseResponse.cookies.set(name, value, options));
       },
     },

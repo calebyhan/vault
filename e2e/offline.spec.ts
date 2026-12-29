@@ -30,4 +30,24 @@ test.describe("offline", () => {
       await context.setOffline(false);
     }
   });
+
+  test("saved pages are cleared when the session ends without the Sign out button", async ({ page, context }) => {
+    await page.goto("/home");
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+    await page.reload();
+    const savedPages = () =>
+      page.evaluate(async () => {
+        const names = (await caches.keys()).filter((name) => name.endsWith("-pages"));
+        return (await Promise.all(names.map(async (name) => (await (await caches.open(name)).keys()).length))).reduce((a, b) => a + b, 0);
+      });
+    await expect.poll(savedPages).toBeGreaterThan(0);
+
+    await context.clearCookies();
+    await page.goto("/home");
+    await expect(page).toHaveURL(/\/login$/);
+    await expect.poll(savedPages).toBe(0);
+  });
 });

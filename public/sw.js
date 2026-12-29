@@ -2,9 +2,10 @@
 
 // Ported from axis public/sw.js @ 4aa8b3c. Pages cached here hold financial data:
 // sign-out sends CLEAR_VAULT_CACHE, and nothing under /api/ is ever cached
-// (in particular /api/plaid/*).
+// (in particular /api/plaid/*). A session can also end without the button (expired, or refused by
+// the proxy); landing on /login or getting a 403 clears the saved pages then.
 const CACHE_PREFIX = "vault-pwa-";
-const CACHE_VERSION = "vault-pwa-v2";
+const CACHE_VERSION = "vault-pwa-v3";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;
 
@@ -51,6 +52,11 @@ self.addEventListener("fetch", (event) => {
 
   // Never cache API responses (Plaid routes, push subscriptions, cron).
   if (url.pathname.startsWith("/api/")) return;
+
+  if (url.pathname === "/login" && request.mode === "navigate") {
+    event.respondWith(loginPage(request));
+    return;
+  }
 
   if (isNavigationLikeRequest(request, url)) {
     event.respondWith(networkFirstPage(request));
@@ -149,12 +155,25 @@ async function cacheFirst(request, cacheName) {
   return response;
 }
 
+async function loginPage(request) {
+  const response = await fetch(request);
+  // Only an answer from the server means the session is over; a failed fetch is just offline.
+  if (response.ok) await caches.delete(PAGE_CACHE);
+  return response;
+}
+
+function sessionEnded(response) {
+  return response.status === 403 || (response.redirected && new URL(response.url).pathname === "/login");
+}
+
 async function networkFirstPage(request) {
   const cache = await caches.open(PAGE_CACHE);
 
   try {
     const response = await fetch(request);
-    if (isCacheable(response)) {
+    if (sessionEnded(response)) {
+      await caches.delete(PAGE_CACHE);
+    } else if (isCacheable(response)) {
       cache.put(request, response.clone());
     }
     return response;
