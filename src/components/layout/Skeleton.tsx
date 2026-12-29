@@ -41,10 +41,13 @@ export function LedgerRows({ count, first = false }: { count: number; first?: bo
   );
 }
 
-/** A section the way pages draw one: a hairline, a heading, then its rows. */
-export function SectionSkeleton({ rows, heading = "w-28" }: { rows: number; heading?: string }) {
+/**
+ * A section the way pages draw one: a hairline, a heading, then its rows. `flush` when it heads a
+ * desktop column that starts level with the page's first block, which has no hairline above it.
+ */
+export function SectionSkeleton({ rows, heading = "w-28", flush = false }: { rows: number; heading?: string; flush?: boolean }) {
   return (
-    <div className="mt-10 border-t border-rule pt-6">
+    <div className={`mt-10 border-t border-rule pt-6 ${flush ? "wide:mt-6 wide:border-t-0 wide:pt-0" : ""}`}>
       <Bar className={`h-5 ${heading}`} />
       <LedgerRows count={rows} />
     </div>

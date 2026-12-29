@@ -27,7 +27,7 @@ function RunwayStrip({ strip, state }: { strip: Ready["strip"]; state: Ready["he
         {Array.from({ length: strip.ticks }, (_, i) => (
           <span
             key={i}
-            className={`h-7 flex-1 rounded-[1px] ${i < strip.filled ? `${FILL[state]} runway-tick` : "bg-tick-empty"}`}
+            className={`h-7 flex-1 wide:h-12 rounded-[1px] ${i < strip.filled ? `${FILL[state]} runway-tick` : "bg-tick-empty"}`}
             style={{ "--i": i } as React.CSSProperties}
           />
         ))}

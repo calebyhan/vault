@@ -279,6 +279,33 @@ select:focus-visible,
   }
 }
 
+/* Desktop: the page uses the window, up to a width where a row's name and amount still read as one line. */
+@screen wide {
+  .page-shell {
+    width: min(100%, 88rem);
+    margin-inline: auto;
+  }
+
+  /* Two columns, in the phone's reading order: the children stack on the left and .page-side sits beside
+     them. The second row takes the slack, so a long side never pushes the left column's sections apart. */
+  .page-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 4rem;
+    align-items: start;
+  }
+
+  .page-columns > * {
+    grid-column: 1;
+  }
+
+  .page-columns > .page-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
 /* Tab slide transitions (axis), instant under reduced motion. */
 @keyframes tab-slide-in-right {
   from {

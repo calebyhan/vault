@@ -90,74 +90,92 @@ export default async function AccountsPage({ searchParams }: { searchParams: Sea
 
   return (
     <TabPage title="Accounts" action={<SettingsLink />} intro={view.institutions.length === 0 ? "No banks linked yet." : undefined}>
-      {finance && view.institutions.length > 0 && (
-        <section aria-labelledby="net-worth-title" className="mt-6">
-          <h2 id="net-worth-title" className="text-secondary text-ink-soft">
-            Net worth
-          </h2>
-          <p className="text-wide text-[2.5rem] font-[760] leading-tight tabular-nums">{finance.netWorth.headline}</p>
-          <p className="text-secondary text-ink-soft">{finance.netWorth.change}</p>
-          <ul className="mt-4 max-w-sm">
-            {finance.netWorth.rows.map((row) => (
-              <li key={row.label} className="flex items-baseline justify-between gap-4 py-1 text-body">
-                <span>{row.label}</span>
-                <Amount cents={row.cents} />
-              </li>
-            ))}
-          </ul>
-          {finance.history && (
-            <div className="mt-6">
-              <LineChart label="Net worth over time" valueName="Net worth" data={finance.history} />
-            </div>
-          )}
-        </section>
-      )}
-      {view.banners.length > 0 && (
-        <section aria-label="Connection health" className="mt-8 flex flex-col gap-3">
-          {view.banners.map((banner) => (
-            <div key={banner.key} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rule bg-raised px-4 py-3">
-              <p className={`text-body ${banner.action === "repair" ? "text-alert" : ""}`}>{banner.text}</p>
-              {banner.action && (
-                <ReconnectButton itemId={banner.itemId} institution={banner.institution} addAccounts={banner.action === "add"} renew={banner.action === "renew"} />
-              )}
-            </div>
-          ))}
-        </section>
-      )}
-
-      {view.institutions.map((inst) => (
-        <section key={inst.id} aria-labelledby={`inst-${inst.id}`} className="mt-10 border-t border-rule pt-6">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 id={`inst-${inst.id}`} className="text-section font-semibold">
-              {inst.name}
+      <div className={view.institutions.length > 0 ? "page-columns" : undefined}>
+        {finance && view.institutions.length > 0 && (
+          <section aria-labelledby="net-worth-title" className="mt-6">
+            <h2 id="net-worth-title" className="text-secondary text-ink-soft">
+              Net worth
             </h2>
-            <p className={`text-secondary ${inst.needsRepair ? "text-alert" : "text-ink-soft"}`}>{inst.syncState}</p>
-          </div>
-          <ul className="mt-3 flex flex-col">
-            {inst.accounts.map((account) => (
-              <li key={account.id} className="border-b border-rule-soft last:border-b-0">
-                <AccountRow account={account} card={finance?.cards.get(account.id)} details={details?.get(account.id)} />
-              </li>
-            ))}
-            {inst.hiddenCount > 0 && (
-              <li>
-                <details>
-                  <summary className="min-h-11 cursor-pointer py-3 text-secondary text-ink-soft">
-                    {inst.hiddenCount} hidden account{inst.hiddenCount === 1 ? "" : "s"}
-                  </summary>
-                  <ul>
-                    {inst.hidden.map((account) => (
-                      <li key={account.id} className="border-b border-rule-soft last:border-b-0">
-                        <AccountRow account={account} card={undefined} details={details?.get(account.id)} />
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              </li>
+            <p className="text-wide text-[2.5rem] font-[760] leading-tight tabular-nums">{finance.netWorth.headline}</p>
+            <p className="text-secondary text-ink-soft">{finance.netWorth.change}</p>
+            <ul className="mt-4 max-w-sm">
+              {finance.netWorth.rows.map((row) => (
+                <li key={row.label} className="flex items-baseline justify-between gap-4 py-1 text-body">
+                  <span>{row.label}</span>
+                  <Amount cents={row.cents} />
+                </li>
+              ))}
+            </ul>
+            {finance.history && (
+              <div className="mt-6">
+                <LineChart label="Net worth over time" valueName="Net worth" data={finance.history} />
+              </div>
             )}
-          </ul>
+          </section>
+        )}
+        <div className="page-side">
+          {view.banners.length > 0 && (
+            <section aria-label="Connection health" className="mt-8 flex flex-col gap-3 wide:mt-6">
+              {view.banners.map((banner) => (
+                <div key={banner.key} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rule bg-raised px-4 py-3">
+                  <p className={`text-body ${banner.action === "repair" ? "text-alert" : ""}`}>{banner.text}</p>
+                  {banner.action && (
+                    <ReconnectButton itemId={banner.itemId} institution={banner.institution} addAccounts={banner.action === "add"} renew={banner.action === "renew"} />
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+
+          {view.institutions.map((inst) => (
+            <section key={inst.id} aria-labelledby={`inst-${inst.id}`} className="mt-10 border-t border-rule pt-6 wide:first:mt-6 wide:first:border-t-0 wide:first:pt-0">
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 id={`inst-${inst.id}`} className="text-section font-semibold">
+                  {inst.name}
+                </h2>
+                <p className={`text-secondary ${inst.needsRepair ? "text-alert" : "text-ink-soft"}`}>{inst.syncState}</p>
+              </div>
+              <ul className="mt-3 flex flex-col">
+                {inst.accounts.map((account) => (
+                  <li key={account.id} className="border-b border-rule-soft last:border-b-0">
+                    <AccountRow account={account} card={finance?.cards.get(account.id)} details={details?.get(account.id)} />
+                  </li>
+                ))}
+                {inst.hiddenCount > 0 && (
+                  <li>
+                    <details>
+                      <summary className="min-h-11 cursor-pointer py-3 text-secondary text-ink-soft">
+                        {inst.hiddenCount} hidden account{inst.hiddenCount === 1 ? "" : "s"}
+                      </summary>
+                      <ul>
+                        {inst.hidden.map((account) => (
+                          <li key={account.id} className="border-b border-rule-soft last:border-b-0">
+                            <AccountRow account={account} card={undefined} details={details?.get(account.id)} />
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                )}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        <section aria-label="Connections" className="mt-10 border-t border-rule pt-6">
+          <p className="text-secondary text-ink-soft">{view.slot.meter}</p>
+          <div className="mt-4 flex flex-wrap items-start gap-3">
+            {view.institutions.length > 0 && (
+              <div>
+                <SyncNowButton />
+              </div>
+            )}
+            <div>
+              <LinkInstitution confirm={view.slot.confirm} refusal={view.slot.allowed ? null : view.slot.reason} />
+            </div>
+          </div>
         </section>
-      ))}
+      </div>
 
       {/* Every account's sheet, in one stable list (see AccountSheet). */}
       {details &&
@@ -170,20 +188,6 @@ export default async function AccountsPage({ searchParams }: { searchParams: Sea
           })}
 
       {arriveAt && <OpenSheetOnArrival accountId={arriveAt} />}
-
-      <section aria-label="Connections" className="mt-10 border-t border-rule pt-6">
-        <p className="text-secondary text-ink-soft">{view.slot.meter}</p>
-        <div className="mt-4 flex flex-wrap items-start gap-3">
-          {view.institutions.length > 0 && (
-            <div>
-              <SyncNowButton />
-            </div>
-          )}
-          <div>
-            <LinkInstitution confirm={view.slot.confirm} refusal={view.slot.allowed ? null : view.slot.reason} />
-          </div>
-        </div>
-      </section>
     </TabPage>
   );
 }

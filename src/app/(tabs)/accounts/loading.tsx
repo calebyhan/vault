@@ -11,21 +11,25 @@ const NET_WORTH_ROWS = [
 export default function AccountsLoading() {
   return (
     <TabLoading label="Accounts">
-      <div className="mt-6">
-        <Bar className="h-3.5 w-20" />
-        <Bar className="mt-2 h-10 w-44" />
-        <Bar className="mt-2 h-3.5 w-36" />
-        <div className="mt-4 max-w-sm">
-          {NET_WORTH_ROWS.map(([row, w]) => (
-            <div key={row} className="flex justify-between py-1.5">
-              <Bar className={`h-4 ${w}`} />
-              <Bar className="h-4 w-20" />
-            </div>
-          ))}
+      <div className="page-columns">
+        <div className="mt-6">
+          <Bar className="h-3.5 w-20" />
+          <Bar className="mt-2 h-10 w-44" />
+          <Bar className="mt-2 h-3.5 w-36" />
+          <div className="mt-4 max-w-sm">
+            {NET_WORTH_ROWS.map(([row, w]) => (
+              <div key={row} className="flex justify-between py-1.5">
+                <Bar className={`h-4 ${w}`} />
+                <Bar className="h-4 w-20" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="page-side">
+          <SectionSkeleton rows={2} heading="w-24" flush />
+          <SectionSkeleton rows={1} heading="w-40" />
         </div>
       </div>
-      <SectionSkeleton rows={2} heading="w-24" />
-      <SectionSkeleton rows={1} heading="w-40" />
     </TabLoading>
   );
 }
