@@ -4,6 +4,7 @@ import { addDateKeyDays, isoDayFromDateKey } from "@/lib/time-zone";
 import { isBillStream, isQuiet } from "./cadence";
 import { makeClassifier } from "./classify";
 import { spentOn as dayOf } from "./day";
+import { merchantKey } from "./merchant-key";
 import type { SnapshotPoint } from "./net-worth";
 import { priceIncrease, streamCharges, streamLabel } from "./radar";
 import { committedBills } from "./safe-to-spend";
@@ -76,17 +77,22 @@ export type RecapFacts = {
   notes: string[];
 };
 
+/** Kept in step with pending_ai_merchants (migration 009). */
 const P2P: [RegExp, string][] = [
   [/zelle/i, "Zelle"],
   [/venmo/i, "Venmo"],
   [/cash ?app/i, "Cash App"],
-  [/paypal/i, "PayPal"],
+  [/paypal|\bpp ?\*/i, "PayPal"],
+  [/apple cash/i, "Apple Cash"],
+  [/\bwire (?:to|from|in|out|transfer|type)\b/i, "wire"],
 ];
 
 /** "Zelle", "Venmo"…: the person-to-person service a text mentions, or null. Their payees are people. */
 export function personToPersonService(text: string): string | null {
   return P2P.find(([re]) => re.test(text))?.[1] ?? null;
 }
+
+const transferLabel = (service: string) => `${/^[aeiou]/i.test(service) ? "an" : "a"} ${service} transfer`;
 
 function titleCase(text: string): string {
   return text.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
@@ -100,11 +106,21 @@ function titleCase(text: string): string {
 export function sourceName(tx: FinTx, aliases: Map<string, string>): string {
   const alias = tx.merchantKey ? aliases.get(tx.merchantKey) : undefined;
   if (alias) return alias;
-  const service = P2P.find(([re]) => re.test(tx.merchantName ?? ""));
+  const service = personToPersonService(tx.merchantName ?? "");
   if (tx.merchantName && !service) return tx.merchantName;
-  const mentioned = service ?? P2P.find(([re]) => re.test(`${tx.name ?? ""} ${tx.merchantKey ?? ""}`));
-  if (mentioned) return `a ${mentioned[1]} transfer`;
+  const mentioned = service ?? personToPersonService(`${tx.name ?? ""} ${tx.merchantKey ?? ""}`);
+  if (mentioned) return transferLabel(mentioned);
   return tx.name ? titleCase(tx.name) : "Unknown";
+}
+
+/** The same rule for a recurring stream: rent paid by Zelle is a bill whose description names the landlord. */
+function streamSourceName(stream: FinStream, aliases: Map<string, string>): string {
+  const key = merchantKey(stream.merchantName ?? stream.description);
+  const alias = key ? aliases.get(key) : undefined;
+  if (alias) return alias;
+  const label = streamLabel(stream);
+  const service = personToPersonService(label);
+  return service ? transferLabel(service) : label;
 }
 
 const pct = (delta: number, base: number) => Math.round((delta / base) * 100);
@@ -209,7 +225,7 @@ export function recapFacts(input: RecapInput, weekStart: string): RecapFacts {
   const txById = new Map(input.txs.map((t) => [t.id, t]));
   const subscriptions: RecapFacts["subscriptions"] = { newStreams: [], priceChanges: [], wentQuiet: [], review: [] };
   for (const stream of input.streams.filter(isBillStream)) {
-    const name = streamLabel(stream);
+    const name = streamSourceName(stream, input.aliases);
     const asOfWeekEnd = streamCharges(stream, txById).filter((c) => c.date <= weekEnd);
     const first = asOfWeekEnd[0];
     if (first && first.date >= weekStart) subscriptions.newStreams.push({ name, cents: first.amountCents, date: first.date });
@@ -237,7 +253,8 @@ export function recapFacts(input: RecapInput, weekStart: string): RecapFacts {
 
   const nextStart = addDateKeyDays(weekEnd, 1);
   const nextEnd = addDateKeyDays(weekEnd, 7);
-  const bills = committedBills(input.streams, nextStart, 6).map((b) => ({ name: b.label, cents: b.amountCents, date: b.date }));
+  const streamNames = new Map(input.streams.map((s) => [s.id, streamSourceName(s, input.aliases)]));
+  const bills = committedBills(input.streams, nextStart, 6).map((b) => ({ name: streamNames.get(b.streamId)!, cents: b.amountCents, date: b.date }));
   const accountById = new Map(input.accounts.map((a) => [a.id, a]));
   const cardDues = input.liabilities
     .filter((l) => {

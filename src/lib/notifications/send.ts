@@ -2,6 +2,7 @@ import "server-only";
 import { sendNotification, setVapidDetails, type PushSubscription } from "web-push";
 import { getWebPushPrivateKey, getWebPushPublicKey, getWebPushSubject } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/server";
+import { isPushServiceEndpoint } from "./endpoint";
 import { buildPushPayload, shouldDeliver, type NotificationPreferences, type VaultPush } from "./push";
 
 // Ported from axis's send.ts. Axis records every send in notification_events; vault's
@@ -75,6 +76,11 @@ export async function sendPushToUser(userId: string, push: VaultPush): Promise<S
 
   await Promise.all(
     rows.map(async (row) => {
+      // Checked here too: a signed-in user can write this table without going through the route.
+      if (!isPushServiceEndpoint(row.endpoint)) {
+        console.error("[notifications] Not a push service; skipped", { subscriptionId: row.id });
+        return;
+      }
       try {
         await sendNotification(toPushSubscription(row), payload);
         sent += 1;

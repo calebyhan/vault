@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isPushServiceEndpoint } from "@/lib/notifications/endpoint";
 import { getSession } from "@/lib/supabase/server";
 
 type PushSubscriptionPayload = {
@@ -19,7 +20,7 @@ type SubscribeRequest = {
 function validSubscription(subscription: PushSubscriptionPayload | undefined): subscription is Required<PushSubscriptionPayload> & {
   keys: { p256dh: string; auth: string };
 } {
-  return !!subscription?.endpoint && !!subscription.keys?.p256dh && !!subscription.keys?.auth;
+  return typeof subscription?.endpoint === "string" && isPushServiceEndpoint(subscription.endpoint) && !!subscription.keys?.p256dh && !!subscription.keys?.auth;
 }
 
 export async function POST(request: NextRequest) {

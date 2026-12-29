@@ -69,6 +69,11 @@ export function getPlaidEnv(): PlaidEnv {
   throw new Error(`PLAID_ENV must be "sandbox" or "production" (got ${value ? `"${value}"` : "nothing"}).`);
 }
 
+/** The Plaid API host Link calls from the browser (Content-Security-Policy). Sandbox unless production is set. */
+export function getPlaidLinkHost() {
+  return process.env.PLAID_ENV === "production" ? "https://production.plaid.com" : "https://sandbox.plaid.com";
+}
+
 export function getPlaidClientId() {
   return required("PLAID_CLIENT_ID");
 }

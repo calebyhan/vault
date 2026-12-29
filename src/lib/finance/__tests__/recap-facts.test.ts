@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { recapFacts, sourceName, type RecapInput } from "@/lib/finance/recap-facts";
+import { personToPersonService, recapFacts, sourceName, type RecapInput } from "@/lib/finance/recap-facts";
+import type { FinStream } from "@/lib/finance/types";
 import { makeAccount, makeStream, makeTx } from "@/test/factories";
 import { collegeStudent, IDS } from "@/test/scenario";
 
@@ -237,5 +238,40 @@ describe("sourceName", () => {
     expect(sourceName(tx({ merchantName: "Venmo", name: "VENMO FROM A SMITH" }), new Map())).toBe("a Venmo transfer");
     expect(sourceName(tx({ merchantName: null, name: "CASH APP*B JONES" }), new Map())).toBe("a Cash App transfer");
     expect(sourceName(tx({ merchantName: "PayPal", name: "PAYPAL *C LEE" }), new Map())).toBe("a PayPal transfer");
+  });
+});
+
+describe("recurring payments to people", () => {
+  // Plaid can file a Zelle rent payment as rent, not a transfer, which makes it a bill.
+  const rent: FinStream = {
+    id: "rent", accountId: null, direction: "outflow", merchantName: null, description: "ZELLE TO JOHN DOE", frequency: "MONTHLY", averageCents: 90000,
+    lastCents: 90000, lastDate: "2026-11-23", predictedNextDate: "2026-12-23", isActive: true, pfcPrimary: "RENT_AND_UTILITIES", transactionIds: [], userStatus: "review",
+  };
+  const facts = (aliases = new Map<string, string>()) => recapFacts({ ...input(), streams: [rent], aliases }, "2026-12-14");
+
+  it("never names the person in bills or subscriptions", () => {
+    expect(facts().comingUp.bills).toEqual([{ name: "a Zelle transfer", cents: 90000, date: "2026-12-23" }]);
+    expect(facts().subscriptions.review).toEqual([{ name: "a Zelle transfer", cents: 90000 }]);
+    expect(JSON.stringify(facts())).not.toMatch(/john doe/i);
+  });
+
+  it("uses my alias when there is one", () => {
+    expect(facts(new Map([["zelle to john doe", "Landlord"]])).comingUp.bills[0].name).toBe("Landlord");
+  });
+});
+
+describe("personToPersonService", () => {
+  it.each([
+    ["Apple Cash JOHN DOE", "Apple Cash"],
+    ["WIRE TO JOHN DOE", "wire"],
+    ["Wire Transfer 123", "wire"],
+    ["PP*JOHN DOE", "PayPal"],
+  ])("knows %s", (text, service) => expect(personToPersonService(text)).toBe(service));
+
+  it.each(["Verizon Wireless", "Wirecutter", "Shopp Mart", "Apple Store"])("leaves %s alone", (text) => expect(personToPersonService(text)).toBeNull());
+
+  it("reads naturally in a recap", () => {
+    expect(sourceName(makeTx({ merchantName: null, name: "APPLE CASH JOHN DOE" }), new Map())).toBe("an Apple Cash transfer");
+    expect(sourceName(makeTx({ merchantName: null, name: "WIRE FROM JOHN DOE" }), new Map())).toBe("a wire transfer");
   });
 });
